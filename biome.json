@@ -34,7 +34,14 @@
   },
   "overrides": [
     {
-      "includes": ["**/*.constants.ts", "tests/**", "**/migrations/**", "*.config.*", "e2e/**"],
+      "includes": [
+        "**/*.constants.ts",
+        "tests/**",
+        "**/migrations/**",
+        "*.config.*",
+        "e2e/**",
+        "scripts/**"
+      ],
       "linter": {
         "rules": {
           "style": {

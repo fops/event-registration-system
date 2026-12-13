@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { Readable } from 'node:stream';
 import type { Express } from 'express';
 import request from 'supertest';
@@ -11,7 +12,8 @@ import type { ObjectStorage } from '../../src/infrastructure/storage/storage.typ
 import type { Role } from '../../src/shared/auth/policy.types.js';
 import { silentLog, TEST_DATABASE_URL } from './database.js';
 
-export const PASSWORD = 'a-long-test-password';
+/** New on every run; only ever stored in the throw-away test database. */
+export const PASSWORD = randomUUID();
 export const PNG = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1, 2, 3, 4]);
 
 export function memoryStorage() {

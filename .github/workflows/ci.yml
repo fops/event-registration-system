@@ -18,6 +18,8 @@ jobs:
         with:
           node-version: 24
           cache: pnpm
+      # Fresh random passwords and keys for this run.
+      - run: node scripts/setup-local.mjs
       # The same PostgreSQL and S3 services used locally.
       - run: docker compose up -d --wait db storage
       - run: pnpm install --frozen-lockfile
@@ -26,6 +28,6 @@ jobs:
       # Applies every migration to an empty database and enforces the coverage threshold.
       - run: pnpm test --coverage
       - run: pnpm exec playwright install --with-deps chromium
-      - run: cp .env.example .env && pnpm build && pnpm storage:init
+      - run: pnpm build && pnpm storage:init
       - run: pnpm test:e2e
       - run: docker build -t event-registration .

@@ -64,7 +64,7 @@ describe('image detection', () => {
 describe('configuration', () => {
   const env = {
     DATABASE_URL: 'postgres://u:p@db/app',
-    SESSION_SECRET: 'local-dev-only-session-secret-change-me',
+    SESSION_SECRET: 'local-dev-only-placeholder-for-this-check',
     S3_ENDPOINT: 'http://storage:8333',
     S3_BUCKET: 'b',
     S3_ACCESS_KEY_ID: 'a',

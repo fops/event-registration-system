@@ -7,6 +7,7 @@ import { createDatabase } from '../../src/infrastructure/database/connection.js'
 import { runMigrations } from '../../src/infrastructure/database/run-migrations.js';
 import { createS3Client, createS3Storage } from '../../src/infrastructure/storage/s3-storage.js';
 import { testContext } from '../helpers/database.js';
+import { S3_CREDENTIALS } from '../helpers/local-env.js';
 
 const { db } = testContext();
 afterAll(() => db.destroy());
@@ -15,8 +16,7 @@ const config = {
   endpoint: process.env.TEST_S3_ENDPOINT ?? 'http://localhost:8333',
   region: 'us-east-1',
   bucket: 'test-bucket',
-  accessKeyId: process.env.TEST_S3_ACCESS_KEY_ID ?? 'local-access-key',
-  secretAccessKey: process.env.TEST_S3_SECRET_ACCESS_KEY ?? 'local-secret-key',
+  ...S3_CREDENTIALS,
   forcePathStyle: true,
 };
 
