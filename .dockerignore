@@ -12,3 +12,4 @@ test-results
 playwright-report
 CREDENTIALS.local.md
 docker
+DEPLOY.local.md

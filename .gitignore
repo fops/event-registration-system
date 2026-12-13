@@ -13,3 +13,4 @@ playwright-report/
 docker/local.env
 docker/seaweedfs-s3.json
 CREDENTIALS.local.md
+DEPLOY.local.md

@@ -156,32 +156,6 @@ trigger.
 The main compromise: AdminJS needed workarounds (read-only database adapter, own login, own upload
 route). I kept it and isolated each one instead of building a custom interface.
 
-## Deploy for free
-
-Render (app), Neon (database and file storage), Google Gemini (assistant) and GitHub. Use free
-plans only and do not add a payment method.
-
-1. **Neon:** create a project in Frankfurt. Copy the direct database connection string. Create a
-   private storage bucket and S3 credentials.
-2. On your machine, create `.env.production` (git-ignored) with those values, a long random
-   `SESSION_SECRET` and strong `SEED_*` passwords. Then set up the database:
-   ```bash
-   pnpm build
-   node --env-file=.env.production dist/infrastructure/database/migrate.js
-   node --env-file=.env.production dist/infrastructure/database/seeds/seed.js
-   ```
-3. **Render:** choose *New → Blueprint*, select this repository and enter the secrets it asks for.
-   Then press *Manual Deploy*.
-4. Optional: add a Gemini API key, and a GitHub OAuth app with the callback
-   `https://<your-service>.onrender.com/admin/auth/github/callback`.
-
-All settings are listed in [.env.example](.env.example). The app refuses to start if a required one
-is missing.
-
-**Cost: €0 per month.** Free plans have limits: Render sleeps after 15 idle minutes (the first
-request then takes about a minute), Neon limits storage and traffic, and Gemini's quota is small.
-Gemini's free tier may use your questions to improve its products.
-
 ## Known limitations
 
 - AdminJS needs inline scripts, which weakens the content security policy.
