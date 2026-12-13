@@ -16,7 +16,10 @@ export default function RegisterAction({ action, resource, record }: ActionProps
   const { select, field } = action.custom as { select: 'sessions' | 'attendees'; field: string };
 
   const loadOptions = async (query: string): Promise<Option[]> => {
-    const found = await api.searchRecords({ resourceId: select, query });
+    const found = await api.searchRecords({ resourceId: select, query }).catch(() => {
+      notify({ message: 'The list could not be loaded.', type: 'error' });
+      return [];
+    });
     return found.map((item) => {
       const detail =
         select === 'sessions'

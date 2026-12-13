@@ -60,8 +60,10 @@ export default function SessionsEditor({ record, where }: BasePropertyProps) {
   }, [eventId]);
 
   useEffect(() => {
-    void load();
-  }, [load]);
+    load().catch(() => {
+      notify({ message: 'Sessions could not be loaded.', type: 'error' });
+    });
+  }, [load, notify]);
 
   if (!eventId) return <Text mb="xl">Save the event first, then add its sessions here.</Text>;
 

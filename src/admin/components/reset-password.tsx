@@ -13,16 +13,20 @@ export default function ResetPassword({ action, resource, record }: ActionProps)
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
-    const { data } = await api.recordAction({
-      resourceId: resource.id,
-      actionName: action.name,
-      recordId: record?.id ?? '',
-      method: 'post',
-      data: { password },
-    });
-    setError(data.record?.errors?.password?.message ?? '');
-    if (data.notice) notify(data.notice);
-    if (data.redirectUrl) navigate(data.redirectUrl);
+    try {
+      const { data } = await api.recordAction({
+        resourceId: resource.id,
+        actionName: action.name,
+        recordId: record?.id ?? '',
+        method: 'post',
+        data: { password },
+      });
+      setError(data.record?.errors?.password?.message ?? '');
+      if (data.notice) notify(data.notice);
+      if (data.redirectUrl) navigate(data.redirectUrl);
+    } catch {
+      notify({ message: 'The request failed. Please try again.', type: 'error' });
+    }
   };
 
   return (

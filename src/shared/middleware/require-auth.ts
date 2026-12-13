@@ -20,7 +20,13 @@ export function requireAuth(db: Database, loginPath: string): RequestHandler {
     const { userId, loginAt } = req.session;
     let user: CurrentUser | undefined;
     if (userId && loginAt && Date.now() - loginAt < ABSOLUTE_TIMEOUT_MS) {
-      user = await db('users').where({ id: userId, is_active: true }).first('id', 'email', 'role');
+      const found = await db('users')
+        .where({ id: userId, is_active: true })
+        .first('id', 'email', 'role', 'sessions_valid_after');
+      const revoked = found?.sessions_valid_after?.getTime() >= loginAt;
+      if (found && !revoked) {
+        user = { id: found.id, email: found.email, role: found.role };
+      }
     }
 
     if (!user) {

@@ -43,6 +43,7 @@ export function authRoutes(options: {
       },
     });
   const address = (req: Request) => ipKeyGenerator(req.ip ?? '');
+  const account = (req: Request) => String(req.body?.email).trim().toLowerCase();
 
   router.get('/login', (req, res) => {
     render(req, res, 200);
@@ -52,7 +53,9 @@ export function authRoutes(options: {
     '/login',
     express.urlencoded({ extended: false, limit: '4kb' }),
     limiter(30, address),
-    limiter(10, (req) => `${address(req)}:${String(req.body?.email).toLowerCase()}`),
+    limiter(10, (req) => `${address(req)}:${account(req)}`),
+    // Guesses spread over many addresses still count against the account.
+    limiter(50, account),
     csrfProtection,
     async (req, res) => {
       const user = await verifyCredentials({ db, log: req.log }, req.body);

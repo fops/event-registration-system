@@ -58,9 +58,17 @@ export function createActionHelpers({ db, log }: AdminDependencies) {
     };
   };
 
-  const recordJson = async (context: ActionContext, recordId: string) => {
-    const record = await context.resource.findOne(recordId, context);
-    return record?.toJSON(context.currentAdmin) ?? context.record?.toJSON(context.currentAdmin);
+  /** Runs after a commit, so a failure here must not make the change look unsuccessful. */
+  const recordJson = async (ctx: Context, context: ActionContext, recordId: string) => {
+    try {
+      const record = await context.resource.findOne(recordId, context);
+      if (record) {
+        return record.toJSON(context.currentAdmin);
+      }
+    } catch (error) {
+      ctx.log.warn({ err: error }, 'could not reload a saved record');
+    }
+    return context.record?.toJSON(context.currentAdmin);
   };
 
   const listUrl = (context: ActionContext) =>
@@ -84,7 +92,7 @@ export function createActionHelpers({ db, log }: AdminDependencies) {
       try {
         const id = await run(ctx, input);
         return {
-          record: await recordJson(context, id),
+          record: await recordJson(ctx, context, id),
           redirectUrl: showUrl(context, id),
           notice: { message: 'Created', type: 'success' },
         };
@@ -116,7 +124,7 @@ export function createActionHelpers({ db, log }: AdminDependencies) {
       try {
         await run(ctx, recordId, input, context);
         return {
-          record: await recordJson(context, recordId),
+          record: await recordJson(ctx, context, recordId),
           redirectUrl: showUrl(context, recordId),
           notice: { message: success, type: 'success' },
         };

@@ -1,10 +1,12 @@
 import type { Knex } from 'knex';
 import type { Database } from './connection.js';
 import * as initialSchema from './migrations/001-initial-schema.js';
+import * as capacityGuard from './migrations/002-capacity-guard-and-identity.js';
 
 // An explicit list keeps migration names identical in TypeScript and compiled runs.
 const MIGRATIONS: Record<string, Knex.Migration> = {
   '001-initial-schema': initialSchema,
+  '002-capacity-guard-and-identity': capacityGuard,
 };
 
 const migrationSource: Knex.MigrationSource<string> = {

@@ -73,9 +73,6 @@ importers:
       react:
         specifier: ^18.3.1
         version: 18.3.1
-      react-router:
-        specifier: ^6.30.6
-        version: 6.30.6(react@18.3.1)
       tslib:
         specifier: ^2.9.1
         version: 2.9.1
@@ -110,6 +107,9 @@ importers:
       pino-pretty:
         specifier: ^13.2.0
         version: 13.2.0
+      react-router:
+        specifier: ^6.30.6
+        version: 6.30.6(react@18.3.1)
       supertest:
         specifier: ^7.3.2
         version: 7.3.2

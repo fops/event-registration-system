@@ -13,7 +13,7 @@ export async function updateEvent(
   const id = parse(uuid, eventId);
   const values = parse(eventInput, input);
 
-  return db.transaction(async (trx) => {
+  const updated = await db.transaction(async (trx) => {
     assertEditable(await lockEvent(trx, id, 'update'));
 
     const outside = await trx('sessions')
@@ -34,7 +34,9 @@ export async function updateEvent(
       .update({ ...values, updated_at: trx.fn.now() })
       .returning('*');
     if (!event) throw new Error('Update returned no row');
-    log.info({ eventId: id }, 'event updated');
     return event;
   });
+
+  log.info({ eventId: id }, 'event updated');
+  return updated;
 }

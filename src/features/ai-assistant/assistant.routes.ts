@@ -24,10 +24,6 @@ export function assistantRoutes(options: {
     },
   });
 
-  router.get('/', (_req, res) => {
-    res.json({ enabled: options.client !== null });
-  });
-
   router.post('/', express.json({ limit: '4kb' }), perUser, async (req, res) => {
     const context = { db: options.db, log: res.locals.log };
     const answer = await askAssistant(context, options, currentUserOf(res).role, req.body);

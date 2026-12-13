@@ -34,6 +34,7 @@ export function testApp(options: {
   db: Database;
   storage?: ObjectStorage;
   ai?: AiClient | null;
+  trustProxy?: number;
 }): Promise<Express> {
   const config = loadConfig({
     NODE_ENV: 'test',
@@ -44,6 +45,7 @@ export function testApp(options: {
     S3_BUCKET: 'unused',
     S3_ACCESS_KEY_ID: 'unused',
     S3_SECRET_ACCESS_KEY: 'unused',
+    TRUST_PROXY: String(options.trustProxy ?? 0),
   });
   return createApp({
     config,
@@ -63,8 +65,13 @@ export async function createAccount(db: Database, role: Role, email = `${role}@e
 
 const csrfFrom = (html: string) => /name="_csrf" value="([^"]+)"/.exec(html)?.[1] ?? '';
 
-export async function attemptLogin(app: Express, email: string, password: string) {
-  const agent = request.agent(app);
+export async function attemptLogin(
+  app: Express,
+  email: string,
+  password: string,
+  address = '127.0.0.1',
+) {
+  const agent = request.agent(app).set('x-forwarded-for', address);
   const page = await agent.get('/admin/login');
   const response = await agent
     .post('/admin/login')

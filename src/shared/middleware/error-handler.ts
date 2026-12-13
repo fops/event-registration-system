@@ -2,6 +2,7 @@ import type { ErrorRequestHandler } from 'express';
 import { AppError } from '../errors/app-error.js';
 import { toAppError } from '../errors/postgres.js';
 import type { Logger } from '../observability/logger.js';
+import { errorPage } from './error-page.js';
 
 const BODY_PARSER_ERRORS: Record<string, AppError> = {
   'entity.too.large': new AppError('PAYLOAD_TOO_LARGE', 'The request is too large.'),
@@ -21,6 +22,12 @@ export function errorHandler(logger: Logger): ErrorRequestHandler {
       (res.locals.log ?? req.log ?? logger).error({ err: error }, 'request failed');
     }
 
+    // A person navigating gets a page; the AdminJS frontend and scripts get JSON.
+    const isNavigation = req.method === 'GET' && req.accepts(['json', 'html']) === 'html';
+    if (isNavigation) {
+      res.status(appError.status).send(errorPage(appError.message));
+      return;
+    }
     res.status(appError.status).json({
       error: { code: appError.code, message: appError.message, requestId: req.id },
     });

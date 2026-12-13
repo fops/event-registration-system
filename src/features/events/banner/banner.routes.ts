@@ -9,6 +9,9 @@ import { MAX_BANNER_BYTES } from './image-type.js';
 import { removeBanner } from './remove-banner.js';
 import { uploadBanner } from './upload-banner.js';
 
+const isClientAbort = (error: unknown) =>
+  error instanceof Error && 'code' in error && error.code === 'ERR_STREAM_PREMATURE_CLOSE';
+
 export function bannerRoutes({ db, storage }: { db: Database; storage: ObjectStorage }): Router {
   const router = Router();
 
@@ -20,7 +23,14 @@ export function bannerRoutes({ db, storage }: { db: Database; storage: ObjectSto
     if (!object) throw new AppError('NOT_FOUND', 'This event has no banner.');
 
     res.set({ 'content-type': object.contentType, 'cache-control': 'private, max-age=300' });
-    await pipeline(object.body, res);
+    try {
+      await pipeline(object.body, res);
+    } catch (error) {
+      if (!isClientAbort(error)) {
+        throw error;
+      }
+      req.log.debug('banner download aborted by the client');
+    }
   });
 
   // The raw image is the request body: it stays in memory and never touches the disk.

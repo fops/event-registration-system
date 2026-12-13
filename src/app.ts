@@ -15,6 +15,7 @@ import { parseAdminForm } from './shared/middleware/admin-body.js';
 import { adminApiGuard } from './shared/middleware/authorize.js';
 import { csrfCookie, csrfProtection } from './shared/middleware/csrf.js';
 import { errorHandler } from './shared/middleware/error-handler.js';
+import { noStore } from './shared/middleware/no-store.js';
 import { requestLogging } from './shared/middleware/request-logging.js';
 import { requireAuth } from './shared/middleware/require-auth.js';
 import { securityHeaders } from './shared/middleware/security-headers.js';
@@ -63,6 +64,7 @@ export async function createApp({
   app.use(ADMIN_PATH, assets);
 
   const adminRouter = Router();
+  adminRouter.use(noStore);
   adminRouter.use(sessionMiddleware({ store, secret, secure: cookieSecure }));
   adminRouter.use(authRoutes({ db, store, basePath: ADMIN_PATH }));
   adminRouter.use(requireAuth(db, `${ADMIN_PATH}/login`));

@@ -1,5 +1,4 @@
-const escapeHtml = (value: string) =>
-  value.replace(/[&<>"']/g, (character) => `&#${character.charCodeAt(0)};`);
+import { escapeHtml } from '../../shared/middleware/escape-html.js';
 
 export function loginPage(options: { action: string; csrfToken: string; error?: string }): string {
   const alert = options.error ? `<p role="alert">${escapeHtml(options.error)}</p>` : '';

@@ -8,6 +8,24 @@ import { lockEvent } from '../lock-event.js';
 import { discardBanner } from './discard-banner.js';
 import { detectImageType, MAX_BANNER_BYTES } from './image-type.js';
 
+/**
+ * A failed commit may still have happened (the acknowledgement can be lost), so the new object is
+ * removed only once the database confirms it does not point to it. Otherwise it stays.
+ */
+async function discardIfUnreferenced(
+  context: Context,
+  storage: ObjectStorage,
+  eventId: string,
+  key: string,
+): Promise<void> {
+  try {
+    const event = await context.db('events').where({ id: eventId }).first('banner_key');
+    if (event?.banner_key !== key) await discardBanner(context, storage, key);
+  } catch (error) {
+    context.log.warn({ err: error, key }, 'could not verify banner reference; object kept');
+  }
+}
+
 export async function uploadBanner(
   context: Context,
   storage: ObjectStorage,
@@ -39,7 +57,7 @@ export async function uploadBanner(
       return locked.banner_key;
     });
   } catch (error) {
-    await discardBanner(context, storage, key);
+    await discardIfUnreferenced(context, storage, id, key);
     throw error;
   }
 

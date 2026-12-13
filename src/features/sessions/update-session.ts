@@ -15,7 +15,7 @@ export async function updateSession(
   const id = parse(uuid, sessionId);
   const values = parse(updateSessionInput, input);
 
-  return db.transaction(async (trx) => {
+  const updated = await db.transaction(async (trx) => {
     const { event } = await lockSession(trx, id);
     const requestedEvent = input.event_id;
     if (requestedEvent && requestedEvent !== event.id) {
@@ -38,7 +38,9 @@ export async function updateSession(
       .update({ ...values, updated_at: trx.fn.now() })
       .returning('*');
     if (!session) throw new Error('Update returned no row');
-    log.info({ sessionId: id }, 'session updated');
     return session;
   });
+
+  log.info({ sessionId: id }, 'session updated');
+  return updated;
 }

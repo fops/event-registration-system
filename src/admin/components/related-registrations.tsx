@@ -8,7 +8,7 @@ import {
   TableRow,
   Text,
 } from '@adminjs/design-system';
-import { ApiClient, type BasePropertyProps, type RecordJSON } from 'adminjs';
+import { ApiClient, type BasePropertyProps, type RecordJSON, useNotice } from 'adminjs';
 import React, { useEffect, useState } from 'react';
 
 const api = new ApiClient();
@@ -18,6 +18,7 @@ const PAGE = 50;
 export default function RelatedRegistrations({ property, record }: BasePropertyProps) {
   const [rows, setRows] = useState<RecordJSON[]>([]);
   const [total, setTotal] = useState(0);
+  const notify = useNotice();
   const filterBy = String(property.custom?.filterBy);
   const id = record?.id;
   const other = filterBy === 'session_id' ? 'attendee_id' : 'session_id';
@@ -33,8 +34,11 @@ export default function RelatedRegistrations({ property, record }: BasePropertyP
       .then(({ data }) => {
         setRows(data.records ?? []);
         setTotal(Number((data as unknown as { meta: { total: number } }).meta.total));
+      })
+      .catch(() => {
+        notify({ message: 'Registrations could not be loaded.', type: 'error' });
       });
-  }, [filterBy, id]);
+  }, [filterBy, id, notify]);
 
   return (
     <Box mb="xl">

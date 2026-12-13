@@ -2,6 +2,11 @@ import { Resource, type ResourceMetadata } from '@adminjs/sql';
 import { BaseRecord, type Filter } from 'adminjs';
 import type { Knex } from 'knex';
 import type { Database } from '../infrastructure/database/connection.js';
+import { isSupportedDate } from '../shared/validation/parse.js';
+
+const DEFAULT_PAGE_SIZE = 10;
+const MAX_PAGE_SIZE = 500;
+const MAX_INTEGER = 2_147_483_647;
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -23,8 +28,35 @@ const escapeLike = (value: string) => value.replace(/[\\%_]/g, '\\$&');
 const validDate = (value: unknown) => {
   if (typeof value !== 'string' || value === '') return undefined;
   const date = new Date(value);
-  return Number.isNaN(date.getTime()) ? undefined : date;
+  return Number.isNaN(date.getTime()) || !isSupportedDate(date) ? undefined : date;
 };
+
+function clamp(value: number | undefined, min: number, max: number, fallback: number): number {
+  if (value === undefined || !Number.isInteger(value) || value < min) {
+    return fallback;
+  }
+  return Math.min(value, max);
+}
+
+const isDateType = (type: string) => type === 'date' || type === 'datetime';
+
+/** Whether PostgreSQL can compare the column with the text a user typed into a filter. */
+function isComparable(type: string, value: string): boolean {
+  if (value.includes('\u0000')) {
+    return false;
+  }
+  if (type === 'uuid' || type === 'reference') {
+    return UUID.test(value);
+  }
+  if (type === 'boolean') {
+    return value === 'true' || value === 'false';
+  }
+  if (type === 'number') {
+    const number = Number(value);
+    return Number.isInteger(number) && Math.abs(number) <= MAX_INTEGER;
+  }
+  return true;
+}
 
 /**
  * The official SQL adapter, restricted to reading. All writes go through the use cases, and only
@@ -66,8 +98,9 @@ export class GuardedResource extends Resource {
     }
     // A unique tie-breaker keeps pagination stable.
     query.orderBy('id');
-    if (options.limit) query.limit(options.limit);
-    if (options.offset) query.offset(options.offset);
+    // AdminJS passes page and perPage through unchecked.
+    query.limit(clamp(options.limit, 1, MAX_PAGE_SIZE, DEFAULT_PAGE_SIZE));
+    query.offset(clamp(options.offset, 0, MAX_INTEGER, 0));
     return this.toRecords(await query);
   }
 
@@ -109,14 +142,14 @@ export class GuardedResource extends Resource {
       const { property, value } = element;
       const type = property.type();
 
-      if (typeof value === 'object') {
+      if (isDateType(type) && typeof value === 'object') {
         const from = validDate(value.from);
         const to = validDate(value.to);
         if (from) query.where(column, '>=', from);
         if (to) query.where(column, '<=', to);
-      } else if (type === 'uuid' || type === 'reference') {
-        if (UUID.test(value)) query.where(column, value);
-        else query.whereRaw('false');
+      } else if (typeof value !== 'string' || !isComparable(type, value)) {
+        // A value that cannot match anything must not reach the database as an error.
+        query.whereRaw('false');
       } else if (type === 'string' && !property.availableValues()) {
         query.whereILike(column, `%${escapeLike(value)}%`);
       } else {
