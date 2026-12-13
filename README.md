@@ -61,6 +61,7 @@ only object storage and the AI provider are faked.
 
 | File                    | Covers |
 |-------------------------|--------|
+| `unit/policies.test.ts` | Status transitions, role policy, input allowlisting, image detection, configuration |
 | `registration.test.ts`  | Registration, capacity, status transitions, date rules, database constraints |
 | `concurrency.test.ts`   | 30 requests for 5 seats, duplicates, cancel/capacity/event races |
 | `security.test.ts`      | Authentication, roles, direct API calls, CSRF, uploads, sessions |
