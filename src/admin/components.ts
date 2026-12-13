@@ -19,6 +19,9 @@ export function createComponents() {
     SessionsEditor: add('SessionsEditor', 'sessions-editor'),
     RelatedRegistrations: add('RelatedRegistrations', 'related-registrations'),
     AssistantPanel: add('AssistantPanel', 'assistant-panel'),
+    StatusBadge: add('StatusBadge', 'status-badge'),
+    ReferenceEdit: add('ReferenceEdit', 'reference-edit'),
+    ReferenceFilter: add('ReferenceFilter', 'reference-filter'),
   };
 }
 

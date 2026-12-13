@@ -9,7 +9,7 @@ import { ACTION, RESOURCE, ROLE } from '../../shared/auth/policy.constants.js';
 import { ADMIN_PATHS } from '../admin.constants.js';
 import type { BannerProps, SessionsEditorProps } from '../admin.types.js';
 import type { Components } from '../components.js';
-import { assistantProperty, choices, describedProperties } from './shared.js';
+import { assistantProperty, describedProperties, statusProperty } from './shared.js';
 
 function bannerProperty(components: Components): PropertyOptions {
   const custom: BannerProps = {
@@ -48,7 +48,7 @@ export function eventProperties(components: Components): Record<string, Property
   return describedProperties(RESOURCE.events, {
     name: { isTitle: true },
     description: { type: 'textarea' },
-    status: { availableValues: choices(EVENT_STATUSES) },
+    status: statusProperty(components, EVENT_STATUSES),
     session_count: { type: 'number' },
     banner: bannerProperty(components),
     sessions: sessionsProperty(components),

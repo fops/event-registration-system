@@ -116,6 +116,39 @@ describe('editing a session', () => {
   });
 });
 
+describe('choosing a session', () => {
+  it('tags each option with whether it can be booked', async () => {
+    const open = await insertEvent(db);
+    const draft = await insertEvent(db, { status: 'draft' });
+    const cancelled = await insertEvent(db, { status: 'cancelled' });
+    await insertSession(db, open.id, { title: 'Free', capacity: 3 });
+    const full = await insertSession(db, open.id, { title: 'Busy', capacity: 1 });
+    await insertSession(db, open.id, { title: 'Earlier', starts_at: hoursFromNow(-2) });
+    await insertSession(db, draft.id, { title: 'Unpublished' });
+    await insertSession(db, cancelled.id, { title: 'Dropped' });
+    await db('registrations').insert({
+      session_id: full.id,
+      attendee_id: await insertAttendee(db),
+    });
+
+    const found = await admin.agent.get(`${api}/sessions/actions/search`).expect(200);
+    const tags = found.body.records.map(
+      (record: { title: string; params: Record<string, string> }) => [
+        record.title,
+        record.params.availability,
+      ],
+    );
+
+    expect(Object.fromEntries(tags)).toEqual({
+      Dropped: 'Cancelled',
+      Unpublished: 'Draft',
+      Busy: 'Full',
+      Free: 'Open, 3 left',
+      Earlier: 'Started',
+    });
+  });
+});
+
 describe('bulk publishing', () => {
   it('publishes what it can and explains what it cannot', async () => {
     const ready = await insertEvent(db, { status: 'draft', name: 'Ready' });

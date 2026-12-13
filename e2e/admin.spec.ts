@@ -151,6 +151,19 @@ test('registers an attendee from their page and shows the history', async ({ asS
   await expect(page.getByRole('link', { name: 'Live Conference keynote' })).toBeVisible();
 });
 
+test('tags sessions and events in their dropdowns and lists', async ({ asAdmin: page }) => {
+  await page.goto('/admin/resources/registrations/actions/new');
+  await page.getByRole('combobox').first().fill('Draft Alpha');
+  await expect(
+    page.getByRole('option', { name: /Open, 10 left\s*Draft Alpha keynote/ }),
+  ).toBeVisible();
+  await page.screenshot({ path: 'test-results/session-dropdown.png' });
+
+  await page.goto('/admin/resources/events');
+  await expect(page.getByRole('cell', { name: 'published', exact: true }).first()).toBeVisible();
+  await page.screenshot({ path: 'test-results/event-list.png' });
+});
+
 test('shows staff a visibly restricted admin', async ({ asStaff: page }) => {
   await expect(page.getByText('Events and sessions are read-only.')).toBeVisible();
   await expect(page.getByRole('link', { name: 'Users' })).toHaveCount(0);

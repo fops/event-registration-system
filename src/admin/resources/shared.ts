@@ -47,6 +47,19 @@ export function describedProperties(
   return properties;
 }
 
+/** A status column drawn as a coloured tag. */
+export function statusProperty(components: Components, values: readonly string[]): PropertyOptions {
+  return {
+    availableValues: choices(values),
+    components: { list: components.StatusBadge, show: components.StatusBadge },
+  };
+}
+
+/** A dropdown of another resource whose options carry a status tag. */
+export function taggedReference(components: Components): PropertyOptions {
+  return { components: { edit: components.ReferenceEdit, filter: components.ReferenceFilter } };
+}
+
 export function assistantProperty(components: Components, resource: ResourceId): PropertyOptions {
   const custom: AssistantProps = {
     resource,

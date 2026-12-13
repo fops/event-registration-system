@@ -11,6 +11,7 @@ import {
 import { ApiClient, type BasePropertyProps, type RecordJSON, useNotice } from 'adminjs';
 import React, { useEffect, useRef, useState } from 'react';
 import type { RelatedProps } from '../admin.types.js';
+import { StatusTag } from './status-tag.js';
 
 const api = new ApiClient();
 
@@ -67,7 +68,9 @@ export default function RelatedRegistrations({ property, record }: BasePropertyP
                     {row.populated?.[other]?.title ?? row.params[other]}
                   </Link>
                 </TableCell>
-                <TableCell>{row.params.status}</TableCell>
+                <TableCell>
+                  <StatusTag value={row.params.status} />
+                </TableCell>
                 <TableCell>{new Date(row.params.registered_at).toLocaleString()}</TableCell>
               </TableRow>
             ))}

@@ -1,12 +1,11 @@
-import { Box, Button, FormGroup, Label, SelectAsync } from '@adminjs/design-system';
+import { Box, Button, FormGroup, Label } from '@adminjs/design-system';
 import { type ActionProps, ApiClient, useNotice } from 'adminjs';
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router';
 import type { RegisterProps } from '../admin.types.js';
+import { type Option, searchOptions, TaggedSelect } from './tagged-select.js';
 
 const api = new ApiClient();
-
-type Option = { value: string; label: string };
 
 /** "Register" shortcut from an attendee (pick a session) or a session (pick an attendee). */
 export default function RegisterAction({ action, resource, record }: ActionProps) {
@@ -17,19 +16,19 @@ export default function RegisterAction({ action, resource, record }: ActionProps
   const { select, field } = action.custom as unknown as RegisterProps;
 
   const loadOptions = async (query: string): Promise<Option[]> => {
-    const found = await api.searchRecords({ resourceId: select, query }).catch(() => {
+    const found = await searchOptions(select, query).catch(() => {
       notify({ message: 'The list could not be loaded.', type: 'error' });
 
       return [];
     });
 
-    return found.map((item) => {
+    return found.map((option) => {
       const detail =
         select === 'sessions'
-          ? new Date(item.params.starts_at).toLocaleString()
-          : item.params.email;
+          ? new Date(option.record?.params.starts_at).toLocaleString()
+          : option.record?.params.email;
 
-      return { value: item.id, label: `${item.title} (${detail})` };
+      return { ...option, label: `${option.label} (${detail})` };
     });
   };
 
@@ -67,12 +66,7 @@ export default function RegisterAction({ action, resource, record }: ActionProps
     <Box variant="white">
       <FormGroup>
         <Label>{select === 'sessions' ? 'Session' : 'Attendee'}</Label>
-        <SelectAsync
-          value={selected}
-          loadOptions={loadOptions}
-          defaultOptions
-          onChange={(option: Option | null) => setSelected(option)}
-        />
+        <TaggedSelect value={selected} loadOptions={loadOptions} onChange={setSelected} />
       </FormGroup>
       <Button variant="contained" color="primary" onClick={submit} disabled={!selected || busy}>
         Register

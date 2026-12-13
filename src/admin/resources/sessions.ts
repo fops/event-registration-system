@@ -1,8 +1,9 @@
-import type { ResourceOptions } from 'adminjs';
+import type { ActionResponse, RecordJSON, ResourceOptions } from 'adminjs';
 import { countConfirmedBySession } from '../../features/registrations/registration.queries.js';
 import { registerAttendee } from '../../features/registrations/services/register-attendee.js';
 import { createSession } from '../../features/sessions/services/create-session.js';
 import { deleteSession } from '../../features/sessions/services/delete-session.js';
+import { labelAvailability } from '../../features/sessions/services/label-availability.js';
 import { updateSession } from '../../features/sessions/services/update-session.js';
 import { findSessionCapacities } from '../../features/sessions/session.queries.js';
 import type { Database } from '../../infrastructure/database/connection.js';
@@ -15,6 +16,7 @@ import {
   baseActions,
   describedProperties,
   registrationsProperty,
+  taggedReference,
   withComputed,
 } from './shared.js';
 import { SESSION_VIEWS } from './views.constants.js';
@@ -34,6 +36,23 @@ function seatColumns(db: Database) {
   });
 }
 
+/** Says in search results whether each session can be booked; the dropdowns show it as a tag. */
+function availabilityTags(db: Database) {
+  return async (response: ActionResponse) => {
+    const records: RecordJSON[] = response.records ?? [];
+    const labels = await labelAvailability(
+      db,
+      records.map((record) => String(record.id)),
+    );
+
+    for (const record of records) {
+      record.params.availability = labels.get(String(record.id));
+    }
+
+    return response;
+  };
+}
+
 export function sessionOptions({ db, helpers, components }: ResourceDependencies): ResourceOptions {
   const { record, create, remove } = helpers;
   const resource = RESOURCE.sessions;
@@ -46,6 +65,7 @@ export function sessionOptions({ db, helpers, components }: ResourceDependencies
     sort: { sortBy: 'starts_at', direction: 'desc' },
     properties: describedProperties(resource, {
       title: { isTitle: true },
+      event_id: taggedReference(components),
       description: { type: 'textarea' },
       confirmed: { type: 'number' },
       available: { type: 'number' },
@@ -57,6 +77,10 @@ export function sessionOptions({ db, helpers, components }: ResourceDependencies
     }),
     actions: {
       ...baseActions(resource),
+      [ACTION.search]: {
+        isAccessible: allowed(resource, ACTION.search),
+        after: availabilityTags(db),
+      },
       list: { isAccessible: allowed(resource, ACTION.list), after: seats },
       show: { isAccessible: allowed(resource, ACTION.show), after: seats },
       new: {

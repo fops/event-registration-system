@@ -9,7 +9,14 @@ import { registerAttendee } from '../../features/registrations/services/register
 import { ACTION, RESOURCE } from '../../shared/auth/policy.constants.js';
 import { NAVIGATION } from '../admin.constants.js';
 import type { ResourceDependencies } from '../admin.types.js';
-import { allowed, assistantProperty, baseActions, choices, describedProperties } from './shared.js';
+import {
+  allowed,
+  assistantProperty,
+  baseActions,
+  describedProperties,
+  statusProperty,
+  taggedReference,
+} from './shared.js';
 import { REGISTRATION_VIEWS } from './views.constants.js';
 
 export function registrationOptions(dependencies: ResourceDependencies): ResourceOptions {
@@ -22,7 +29,8 @@ export function registrationOptions(dependencies: ResourceDependencies): Resourc
     navigation: NAVIGATION.people,
     sort: { sortBy: 'registered_at', direction: 'desc' },
     properties: describedProperties(resource, {
-      status: { availableValues: choices(REGISTRATION_STATUSES) },
+      status: statusProperty(components, REGISTRATION_STATUSES),
+      session_id: taggedReference(components),
       assistant: assistantProperty(components, resource),
     }),
     actions: {

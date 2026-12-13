@@ -1,3 +1,5 @@
+import type { EventStatus } from '../events/event.types.js';
+
 export type SessionRow = {
   id: string;
   event_id: string;
@@ -18,4 +20,8 @@ export type SessionWithSeats = SessionRow & {
 export type TimeWindow = {
   starts_at: Date;
   ends_at: Date;
+};
+
+export type SessionBookingState = Pick<SessionRow, 'id' | 'starts_at' | 'capacity'> & {
+  status: EventStatus;
 };

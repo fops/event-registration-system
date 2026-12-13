@@ -1,7 +1,7 @@
 import type { Knex } from 'knex';
 import { firstRow } from '../../infrastructure/database/first-row.js';
 import { TABLES } from '../../shared/constants/database.constants.js';
-import type { SessionRow, TimeWindow } from './session.types.js';
+import type { SessionBookingState, SessionRow, TimeWindow } from './session.types.js';
 
 const sessions = (db: Knex) => db<SessionRow>(TABLES.sessions);
 
@@ -79,6 +79,28 @@ export async function findSessionCapacities(
   ids: string[],
 ): Promise<{ id: string; capacity: number }[]> {
   const rows = await sessions(db).whereIn('id', ids).select('id', 'capacity');
+
+  return rows;
+}
+
+/** Each session with the status of its event. */
+export async function findSessionBookingStates(
+  db: Knex,
+  ids: string[],
+): Promise<SessionBookingState[]> {
+  if (ids.length === 0) {
+    return [];
+  }
+
+  const rows = await db(TABLES.sessions)
+    .join(TABLES.events, `${TABLES.events}.id`, `${TABLES.sessions}.event_id`)
+    .whereIn(`${TABLES.sessions}.id`, ids)
+    .select(
+      `${TABLES.sessions}.id`,
+      `${TABLES.sessions}.starts_at`,
+      `${TABLES.sessions}.capacity`,
+      `${TABLES.events}.status`,
+    );
 
   return rows;
 }
