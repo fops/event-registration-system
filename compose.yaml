@@ -1,0 +1,71 @@
+name: event-registration
+
+x-app-env: &app-env
+  NODE_ENV: production
+  DATABASE_URL: postgres://app:app@db:5432/events
+  # Local only. COOKIE_SECURE=false because the local app is served over plain HTTP.
+  SESSION_SECRET: local-dev-only-session-secret-change-me
+  COOKIE_SECURE: "false"
+  S3_ENDPOINT: http://storage:8333
+  S3_REGION: us-east-1
+  S3_BUCKET: event-banners
+  S3_ACCESS_KEY_ID: local-access-key
+  S3_SECRET_ACCESS_KEY: local-secret-key
+  GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: app
+      POSTGRES_PASSWORD: app
+      POSTGRES_DB: events
+    ports:
+      - "127.0.0.1:54320:5432"
+    volumes:
+      - db-data:/var/lib/postgresql/data
+      - ./docker/postgres-init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U app -d events"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  storage:
+    image: chrislusf/seaweedfs:4.57
+    command: server -dir=/data -s3 -s3.config=/etc/seaweedfs/s3.json -ip.bind=0.0.0.0
+    ports:
+      - "127.0.0.1:8333:8333"
+    volumes:
+      - storage-data:/data
+      - ./docker/seaweedfs-s3.json:/etc/seaweedfs/s3.json:ro
+    healthcheck:
+      test: ["CMD-SHELL", "nc -z 127.0.0.1 8333"]
+      interval: 3s
+      timeout: 3s
+      retries: 30
+
+  # One-shot: creates the bucket and applies migrations before the app starts.
+  setup:
+    build: .
+    image: event-registration-app
+    command: sh -c "node dist/infrastructure/storage/init-bucket.js && node dist/infrastructure/database/migrate.js"
+    environment: *app-env
+    depends_on:
+      db:
+        condition: service_healthy
+      storage:
+        condition: service_healthy
+
+  app:
+    image: event-registration-app
+    environment: *app-env
+    ports:
+      - "127.0.0.1:3000:3000"
+    depends_on:
+      setup:
+        condition: service_completed_successfully
+
+volumes:
+  db-data:
+  storage-data:

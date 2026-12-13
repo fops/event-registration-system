@@ -1,0 +1,9 @@
+node_modules/
+dist/
+.adminjs/
+.env
+.env.*
+!.env.example
+*.log
+coverage/
+.claude/
