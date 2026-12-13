@@ -65,6 +65,7 @@
     "@types/pg": "^8.23.1",
     "@types/react": "^18.3.32",
     "@types/supertest": "^7.2.1",
+    "@vitest/coverage-v8": "^5.1.2",
     "eslint": "^10.17.0",
     "pino-pretty": "^13.2.0",
     "react-router": "^6.30.6",

@@ -1,4 +1,5 @@
 import type { Knex } from 'knex';
+import { firstRow } from '../../infrastructure/database/first-row.js';
 import { ROLE } from '../../shared/auth/policy.constants.js';
 import { TABLES } from '../../shared/constants/database.constants.js';
 import type { UserRow } from './user.types.js';
@@ -53,13 +54,9 @@ export async function lockActiveAdminIds(trx: Knex.Transaction): Promise<string[
 }
 
 export async function insertUser(db: Knex, values: Partial<UserRow>): Promise<string> {
-  const [row] = await users(db).insert(values).returning('id');
+  const rows = await users(db).insert(values).returning('id');
 
-  if (!row) {
-    throw new Error('Insert returned no row');
-  }
-
-  return row.id;
+  return firstRow(rows).id;
 }
 
 export async function updateUserById(

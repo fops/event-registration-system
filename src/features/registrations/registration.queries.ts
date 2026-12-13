@@ -1,19 +1,10 @@
 import type { Knex } from 'knex';
+import { firstRow } from '../../infrastructure/database/first-row.js';
 import { TABLES } from '../../shared/constants/database.constants.js';
 import { REGISTRATION_STATUS } from './registration.constants.js';
 import type { RegisterInput, RegistrationRow } from './registration.types.js';
 
 const registrations = (db: Knex) => db<RegistrationRow>(TABLES.registrations);
-
-function single(rows: RegistrationRow[]): RegistrationRow {
-  const [row] = rows;
-
-  if (!row) {
-    throw new Error('Registration write returned no row');
-  }
-
-  return row;
-}
 
 export async function findRegistrationSessionId(db: Knex, id: string): Promise<string | undefined> {
   const registration = await registrations(db).where({ id }).first('session_id');
@@ -60,7 +51,7 @@ export async function insertRegistration(
 ): Promise<RegistrationRow> {
   const rows = await registrations(db).insert(values).returning('*');
 
-  return single(rows);
+  return firstRow(rows);
 }
 
 export async function confirmRegistration(
@@ -80,7 +71,7 @@ export async function confirmRegistration(
     })
     .returning('*');
 
-  return single(rows);
+  return firstRow(rows);
 }
 
 export async function markRegistrationCancelled(db: Knex, id: string): Promise<void> {

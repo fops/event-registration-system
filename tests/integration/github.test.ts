@@ -101,6 +101,35 @@ describe('GitHub sign-in', () => {
     expect((await request(without).get('/admin/login')).text).not.toContain('GitHub');
   });
 
+  it('slows repeated attempts from one address', async () => {
+    const limited = await testApp({ db, github: fake });
+    let status = 0;
+
+    for (let attempt = 0; attempt < 40 && status !== 429; attempt += 1) {
+      status = (await request(limited).get('/admin/auth/github')).status;
+    }
+
+    expect(status).toBe(429);
+  });
+
+  it('hides the details of an unexpected failure', async () => {
+    const broken = await testApp({
+      db,
+      github: {
+        ...fake,
+        fetchIdentity: async () => {
+          throw new Error('secret internals');
+        },
+      },
+    });
+    const agent = request.agent(broken);
+    const start = await agent.get('/admin/auth/github');
+    const state = new URL(String(start.headers.location)).searchParams.get('state');
+    const callback = await agent.get(`/admin/auth/github/callback?code=a&state=${state}`);
+    expect(callback.status).toBe(500);
+    expect(callback.text).not.toContain('secret internals');
+  });
+
   it('keeps password login working when GitHub is down', async () => {
     const down = await testApp({
       db,

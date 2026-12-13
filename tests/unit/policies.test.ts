@@ -80,3 +80,26 @@ describe('configuration', () => {
     expect(() => loadConfig({ ...env, NODE_ENV: 'production' })).toThrow('placeholder');
   });
 });
+
+describe('GitHub configuration', () => {
+  const env = {
+    DATABASE_URL: 'postgres://u:p@db/app',
+    SESSION_SECRET: 'a-test-session-secret-of-sufficient-length',
+    S3_ENDPOINT: 'http://storage:8333',
+    S3_BUCKET: 'b',
+    S3_ACCESS_KEY_ID: 'a',
+    S3_SECRET_ACCESS_KEY: 's',
+  };
+  const github = { GITHUB_CLIENT_ID: 'id', GITHUB_CLIENT_SECRET: 'secret' };
+
+  it('is off by default and refuses to start half-configured', () => {
+    expect(loadConfig(env).github).toBeNull();
+    expect(() => loadConfig({ ...env, GITHUB_CLIENT_ID: 'id' })).toThrow('GitHub sign-in needs');
+    expect(() => loadConfig({ ...env, ...github })).toThrow('APP_URL');
+  });
+
+  it("falls back to the host's public URL", () => {
+    const config = loadConfig({ ...env, ...github, RENDER_EXTERNAL_URL: 'https://x.onrender.com' });
+    expect(config.github?.appUrl).toBe('https://x.onrender.com');
+  });
+});

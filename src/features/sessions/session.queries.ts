@@ -1,4 +1,5 @@
 import type { Knex } from 'knex';
+import { firstRow } from '../../infrastructure/database/first-row.js';
 import { TABLES } from '../../shared/constants/database.constants.js';
 import type { SessionRow, TimeWindow } from './session.types.js';
 
@@ -83,13 +84,9 @@ export async function findSessionCapacities(
 }
 
 export async function insertSession(db: Knex, values: Partial<SessionRow>): Promise<SessionRow> {
-  const [session] = await sessions(db).insert(values).returning('*');
+  const rows = await sessions(db).insert(values).returning('*');
 
-  if (!session) {
-    throw new Error('Insert returned no row');
-  }
-
-  return session;
+  return firstRow(rows);
 }
 
 export async function updateSessionById(
@@ -97,16 +94,12 @@ export async function updateSessionById(
   id: string,
   values: Partial<SessionRow>,
 ): Promise<SessionRow> {
-  const [session] = await sessions(db)
+  const rows = await sessions(db)
     .where({ id })
     .update({ ...values, updated_at: db.fn.now() })
     .returning('*');
 
-  if (!session) {
-    throw new Error('Update returned no row');
-  }
-
-  return session;
+  return firstRow(rows);
 }
 
 export async function deleteSessionById(db: Knex, id: string): Promise<void> {
