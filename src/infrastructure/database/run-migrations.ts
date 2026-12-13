@@ -14,12 +14,17 @@ const migrationSource: Knex.MigrationSource<string> = {
   getMigrationName: (name) => name,
   getMigration: async (name) => {
     const migration = MIGRATIONS[name];
-    if (!migration) throw new Error(`Unknown migration ${name}`);
+
+    if (!migration) {
+      throw new Error(`Unknown migration ${name}`);
+    }
+
     return migration;
   },
 };
 
 export async function runMigrations(db: Database): Promise<string[]> {
   const [, applied] = await db.migrate.latest({ migrationSource });
+
   return applied;
 }

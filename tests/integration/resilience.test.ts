@@ -34,6 +34,7 @@ const list = '/admin/api/resources';
 
 async function withTrigger(sql: string, table: string, run: () => Promise<void>) {
   await db.raw(sql);
+
   try {
     await run();
   } finally {
@@ -107,9 +108,13 @@ describe('consistency under failure', () => {
     const event = await insertEvent(db);
     const lostAcknowledgement = new Proxy(db, {
       get(target, property) {
-        if (property !== 'transaction') return Reflect.get(target, property);
+        if (property !== 'transaction') {
+          return Reflect.get(target, property);
+        }
+
         return async (work: Parameters<typeof db.transaction>[0]) => {
           await target.transaction(work);
+
           throw new Error('Connection terminated unexpectedly');
         };
       },
@@ -155,6 +160,7 @@ describe('consistency under failure', () => {
     const attendeeId = await insertAttendee(db);
     const impatient = createDatabase({ url: TEST_DATABASE_URL, poolMax: 2, lockTimeoutMs: 200 });
     const holder = await db.transaction();
+
     try {
       await holder('events').where({ id: event.id }).forUpdate().first();
       const attempt = registerAttendee(
@@ -243,6 +249,7 @@ describe('sessions and authorisation feedback', () => {
   it('limits guesses against one account across many addresses', async () => {
     const proxied = await testApp({ db, trustProxy: 1 });
     let status = 0;
+
     for (let attempt = 0; attempt < 60 && status !== 429; attempt += 1) {
       const result = await attemptLogin(
         proxied,
@@ -252,6 +259,7 @@ describe('sessions and authorisation feedback', () => {
       );
       status = result.response.status;
     }
+
     expect(status).toBe(429);
   });
 });

@@ -46,6 +46,7 @@ export function requireAuth(db: Database, loginPath: string): RequestHandler {
       }
 
       res.redirect(loginPath);
+
       return;
     }
 

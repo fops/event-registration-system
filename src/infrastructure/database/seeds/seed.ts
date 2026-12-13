@@ -1,86 +1,99 @@
 import { loadConfig } from '../../../config/env.js';
 import { hashPassword } from '../../../features/auth/services/password.js';
-import { PASSWORD_LIMITS } from '../../../features/users/user.constants.js';
+import { BANNER_KEY_PREFIX } from '../../../features/events/banner/banner.constants.js';
+import { EVENT_STATUS } from '../../../features/events/event.constants.js';
+import { TABLES } from '../../../shared/constants/database.constants.js';
 import { createLogger } from '../../../shared/observability/logger.js';
 import { createS3Storage } from '../../storage/s3-storage.js';
-import { createDatabase } from '../connection.js';
+import type { ObjectStorage } from '../../storage/storage.types.js';
+import { createDatabase, type Database } from '../connection.js';
+import { seedAccounts } from './accounts.js';
 import { buildDemoData } from './demo-data.js';
 import { gradientPng } from './png.js';
+import { BANNER_PALETTE, BATCH_SIZE, COUNTS, LOCAL_DATABASE_HOSTS } from './seed.constants.js';
+import type { DemoAccount, DemoEvent } from './seed.types.js';
 
-const LOCAL_HOSTS = new Set(['localhost', '127.0.0.1', 'db']);
-const BANNER_COUNT = 12;
-const PALETTE: [number, number, number][] = [
-  [48, 64, 208],
-  [0, 150, 136],
-  [216, 67, 21],
-  [123, 31, 162],
-];
+async function uploadBanners(storage: ObjectStorage, events: DemoEvent[], reference: Date) {
+  const upcoming = events
+    .filter((event) => event.status === EVENT_STATUS.published && event.starts_at > reference)
+    .slice(0, COUNTS.bannerEvents);
+
+  for (const [index, event] of upcoming.entries()) {
+    const from = BANNER_PALETTE[index % BANNER_PALETTE.length];
+    const to = BANNER_PALETTE[(index + 1) % BANNER_PALETTE.length];
+
+    if (!from || !to) {
+      continue;
+    }
+
+    event.banner_key = `${BANNER_KEY_PREFIX}/seed/${event.id}.png`;
+    await storage.put(event.banner_key, gradientPng(from, to), 'image/png');
+  }
+}
+
+async function hashAccounts(accounts: DemoAccount[]) {
+  const hashed = accounts.map(async ({ password, ...user }) => ({
+    ...user,
+    password_hash: await hashPassword(password),
+  }));
+
+  return Promise.all(hashed);
+}
+
+/** Replaces all data in one transaction: a failure leaves the database as it was. */
+async function replaceData(
+  db: Database,
+  accounts: DemoAccount[],
+  data: ReturnType<typeof buildDemoData>,
+): Promise<void> {
+  const users = await hashAccounts(accounts);
+  const tables = Object.values(TABLES).join(', ');
+
+  await db.transaction(async (trx) => {
+    await trx.raw(`TRUNCATE ${tables}`);
+    await trx(TABLES.users).insert(users);
+    await trx.batchInsert(TABLES.attendees, data.attendees, BATCH_SIZE.attendees);
+    await trx.batchInsert(TABLES.events, data.events, BATCH_SIZE.events);
+    await trx.batchInsert(TABLES.sessions, data.sessions, BATCH_SIZE.sessions);
+    await trx.batchInsert(TABLES.registrations, data.registrations, BATCH_SIZE.registrations);
+  });
+}
+
+function referenceDate(env: NodeJS.ProcessEnv): Date {
+  if (env.SEED_REFERENCE_DATE) {
+    return new Date(env.SEED_REFERENCE_DATE);
+  }
+
+  const today = new Date();
+  today.setUTCHours(0, 0, 0, 0);
+
+  return today;
+}
 
 const config = loadConfig();
 const log = createLogger({ level: config.logLevel, pretty: false });
-const isLocal = LOCAL_HOSTS.has(new URL(config.database.url).hostname);
+const isLocal = LOCAL_DATABASE_HOSTS.has(new URL(config.database.url).hostname);
 const reset = process.argv.includes('--reset');
+const accounts = seedAccounts(process.env, isLocal);
 
-/** Documented demo passwords work only against a local database. */
-function account(role: 'admin' | 'staff', demoPassword: string) {
-  const prefix = `SEED_${role.toUpperCase()}`;
-  const email = process.env[`${prefix}_EMAIL`] || `${role}@example.test`;
-  const password = process.env[`${prefix}_PASSWORD`] || (isLocal ? demoPassword : '');
-  if (password.length < PASSWORD_LIMITS.minLength) {
-    throw new Error(`Set ${prefix}_PASSWORD (at least ${PASSWORD_LIMITS.minLength} characters)`);
-  }
-  return { email: email.toLowerCase(), password, role };
-}
-
-const accounts = [
-  account('admin', 'Admin-demo-pass-2026'),
-  account('staff', 'Staff-demo-pass-2026'),
-];
 if (reset && !isLocal && process.env.ALLOW_DESTRUCTIVE_RESET !== 'true') {
   throw new Error('Refusing to reset a remote database without ALLOW_DESTRUCTIVE_RESET=true');
 }
 
 const db = createDatabase(config.database);
-const storage = createS3Storage(config.storage);
 
 try {
-  const hasData = await db('users').first('id').then(Boolean);
+  const hasData = Boolean(await db(TABLES.users).first('id'));
+
   if (hasData && !reset) {
     throw new Error('The database already has data. Use `pnpm db:seed --reset` to replace it.');
   }
 
-  const reference = process.env.SEED_REFERENCE_DATE
-    ? new Date(process.env.SEED_REFERENCE_DATE)
-    : new Date(new Date().toISOString().slice(0, 10));
+  const reference = referenceDate(process.env);
   const data = buildDemoData(reference);
 
-  const withBanners = data.events
-    .filter((event) => event.status === 'published' && event.starts_at > reference)
-    .slice(0, BANNER_COUNT);
-  for (const [index, event] of withBanners.entries()) {
-    const from = PALETTE[index % PALETTE.length] ?? [0, 0, 0];
-    const to = PALETTE[(index + 1) % PALETTE.length] ?? [255, 255, 255];
-    event.banner_key = `banners/seed/${event.id}.png`;
-    await storage.put(event.banner_key, gradientPng(from, to), 'image/png');
-  }
-
-  const users = await Promise.all(
-    accounts.map(async ({ password, ...user }) => ({
-      ...user,
-      password_hash: await hashPassword(password),
-    })),
-  );
-
-  await db.transaction(async (trx) => {
-    await trx.raw(
-      'TRUNCATE registrations, sessions, events, attendees, users, user_sessions, ai_usage',
-    );
-    await trx('users').insert(users);
-    await trx.batchInsert('attendees', data.attendees, 500);
-    await trx.batchInsert('events', data.events, 200);
-    await trx.batchInsert('sessions', data.sessions, 200);
-    await trx.batchInsert('registrations', data.registrations, 1000);
-  });
+  await uploadBanners(createS3Storage(config.storage), data.events, reference);
+  await replaceData(db, accounts, data);
 
   log.info(
     {
@@ -88,7 +101,7 @@ try {
       sessions: data.sessions.length,
       attendees: data.attendees.length,
       registrations: data.registrations.length,
-      users: users.map((user) => user.email),
+      users: accounts.length,
     },
     'demo data seeded',
   );

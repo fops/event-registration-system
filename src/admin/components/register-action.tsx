@@ -19,20 +19,27 @@ export default function RegisterAction({ action, resource, record }: ActionProps
   const loadOptions = async (query: string): Promise<Option[]> => {
     const found = await api.searchRecords({ resourceId: select, query }).catch(() => {
       notify({ message: 'The list could not be loaded.', type: 'error' });
+
       return [];
     });
+
     return found.map((item) => {
       const detail =
         select === 'sessions'
           ? new Date(item.params.starts_at).toLocaleString()
           : item.params.email;
+
       return { value: item.id, label: `${item.title} (${detail})` };
     });
   };
 
   const submit = async () => {
-    if (!selected) return;
+    if (!selected) {
+      return;
+    }
+
     setBusy(true);
+
     try {
       const { data } = await api.recordAction({
         resourceId: resource.id,
@@ -41,8 +48,14 @@ export default function RegisterAction({ action, resource, record }: ActionProps
         method: 'post',
         data: { [field]: selected.value },
       });
-      if (data.notice) notify(data.notice);
-      if (data.redirectUrl) navigate(data.redirectUrl);
+
+      if (data.notice) {
+        notify(data.notice);
+      }
+
+      if (data.redirectUrl) {
+        navigate(data.redirectUrl);
+      }
     } catch {
       notify({ message: 'The request failed. Please try again.', type: 'error' });
     } finally {

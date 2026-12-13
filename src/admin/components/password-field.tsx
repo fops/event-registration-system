@@ -4,8 +4,12 @@ import React from 'react';
 
 /** Only on the "new user" form; existing passwords are changed with "Reset password". */
 export default function PasswordField({ property, record, onChange }: BasePropertyProps) {
-  if (record?.id) return null;
+  if (record?.id) {
+    return null;
+  }
+
   const error = record?.errors?.[property.path];
+
   return (
     <FormGroup error={Boolean(error)}>
       <Label>Password</Label>

@@ -25,6 +25,7 @@ afterAll(() => db.destroy());
 async function setup(capacity = 5) {
   const event = await insertEvent(db);
   const session = await insertSession(db, event.id, { capacity });
+
   return { event, session };
 }
 
@@ -126,6 +127,7 @@ describe('concurrent operations', () => {
         }),
       ]);
     }
+
     const stray = await db('sessions')
       .join('events', 'events.id', 'sessions.event_id')
       .whereRaw('sessions.ends_at > events.ends_at')

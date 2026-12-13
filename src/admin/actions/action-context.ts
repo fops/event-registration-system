@@ -83,15 +83,17 @@ export function createActionSupport({ db, log }: AdminDependencies) {
     return context.record?.toJSON(context.currentAdmin);
   };
 
-  const listUrl = (context: ActionContext) =>
-    context.h.resourceActionUrl({ resourceId: context.resource.id(), actionName: ACTION.list });
+  const listUrl = (context: ActionContext) => {
+    const resourceId = context.resource.id();
 
-  const showUrl = (context: ActionContext, recordId: string) =>
-    context.h.recordActionUrl({
-      resourceId: context.resource.id(),
-      recordId,
-      actionName: ACTION.show,
-    });
+    return context.h.resourceActionUrl({ resourceId, actionName: ACTION.list });
+  };
+
+  const showUrl = (context: ActionContext, recordId: string) => {
+    const resourceId = context.resource.id();
+
+    return context.h.recordActionUrl({ resourceId, recordId, actionName: ACTION.show });
+  };
 
   return { contextFor, failure, recordJson, listUrl, showUrl };
 }

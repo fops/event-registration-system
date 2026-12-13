@@ -51,6 +51,7 @@ describe('authentication', () => {
   it('gives the same answer for a wrong password and an unknown email', async () => {
     const wrong = await attemptLogin(app, 'admin@example.test', 'wrong-password-123');
     const unknown = await attemptLogin(app, 'nobody@example.test', 'wrong-password-123');
+
     for (const { response } of [wrong, unknown]) {
       expect(response.status).toBe(401);
       expect(response.text).toContain('Invalid email or password.');
@@ -76,11 +77,13 @@ describe('authentication', () => {
   it('rate limits repeated failures', async () => {
     const limited = await testApp({ db });
     let status = 0;
+
     for (let attempt = 0; attempt < 11; attempt += 1) {
       ({
         response: { status },
       } = await attemptLogin(limited, 'admin@example.test', 'nope'));
     }
+
     expect(status).toBe(429);
   });
 
@@ -123,9 +126,11 @@ describe('authorisation', () => {
       agent.put(`/admin/api/banners/${event.id}`).set('content-type', 'image/png').send(PNG),
       agent.delete(`/admin/api/banners/${event.id}`),
     ];
+
     for (const attempt of attempts) {
       expect((await attempt.set(csrf)).status).toBe(403);
     }
+
     await agent.get(`${api}/users/actions/list`).expect(403);
     expect(await db('events')).toMatchObject([{ status: 'draft', name: 'Conference' }]);
     expect(await db('users').where({ role: 'admin' })).toHaveLength(1);

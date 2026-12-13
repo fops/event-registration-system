@@ -5,6 +5,10 @@ import type { SessionsEditorProps } from '../admin.types.js';
 
 const api = new ApiClient();
 
+const MILLISECONDS_PER_MINUTE = 60_000;
+/** Length of "YYYY-MM-DDTHH:mm". */
+const INPUT_VALUE_LENGTH = 16;
+
 type Session = {
   id?: string;
   title: string;
@@ -13,6 +17,7 @@ type Session = {
   capacity: string;
   confirmed: number;
 };
+
 type Row = Session & { key: string; errors: Record<string, { message: string }> };
 
 const COLUMNS = [
@@ -26,7 +31,10 @@ const GRID = `${COLUMNS.map((column) => column.width).join(' ')} 0.6fr 0.8fr`;
 // <input type="datetime-local"> works in local time; the server stores UTC.
 const toLocalInput = (iso: string) => {
   const date = new Date(iso);
-  return new Date(date.getTime() - date.getTimezoneOffset() * 60_000).toISOString().slice(0, 16);
+
+  const localTime = date.getTime() - date.getTimezoneOffset() * MILLISECONDS_PER_MINUTE;
+
+  return new Date(localTime).toISOString().slice(0, INPUT_VALUE_LENGTH);
 };
 const toIso = (local: string) => (local ? new Date(local).toISOString() : '');
 
@@ -53,7 +61,10 @@ export default function SessionsEditor({ property, record, where }: BaseProperty
   const eventId = record?.id;
 
   const load = useCallback(async () => {
-    if (!eventId) return;
+    if (!eventId) {
+      return;
+    }
+
     const { data } = await api.recordAction({
       resourceId: eventResource,
       recordId: eventId,
@@ -69,7 +80,9 @@ export default function SessionsEditor({ property, record, where }: BaseProperty
     });
   }, [load, notify]);
 
-  if (!eventId) return <Text mb="xl">Save the event first, then add its sessions here.</Text>;
+  if (!eventId) {
+    return <Text mb="xl">Save the event first, then add its sessions here.</Text>;
+  }
 
   const editable =
     where === 'edit' && currentAdmin?.role === editorRole && record.params.status !== 'cancelled';
@@ -101,6 +114,7 @@ export default function SessionsEditor({ property, record, where }: BaseProperty
       // Not editable inline, so resend what is there.
       ...(row.id ? {} : { event_id: eventId }),
     };
+
     try {
       const response = row.id
         ? await api.recordAction({
@@ -117,6 +131,7 @@ export default function SessionsEditor({ property, record, where }: BaseProperty
             data,
           });
       const { notice, record: saved } = response.data;
+
       if (notice?.type === 'error') {
         notify(notice);
         const errors = saved?.errors ?? {};

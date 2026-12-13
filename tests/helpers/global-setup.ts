@@ -7,7 +7,9 @@ export default async function setup(): Promise<void> {
   if (!new URL(TEST_DATABASE_URL).pathname.endsWith('_test')) {
     throw new Error('Refusing to reset a database whose name does not end in "_test"');
   }
+
   const db = createDatabase({ url: TEST_DATABASE_URL, poolMax: 1 });
+
   try {
     await db.raw('DROP SCHEMA public CASCADE; CREATE SCHEMA public');
     await runMigrations(db);

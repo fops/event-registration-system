@@ -21,12 +21,14 @@ export function memoryStorage() {
     },
     get: async (key) => {
       const body = objects.get(key);
+
       return body ? { body: Readable.from(body), contentType: 'image/png' } : null;
     },
     delete: async (key) => {
       objects.delete(key);
     },
   };
+
   return { storage, objects };
 }
 
@@ -47,6 +49,7 @@ export function testApp(options: {
     S3_SECRET_ACCESS_KEY: 'unused',
     TRUST_PROXY: String(options.trustProxy ?? 0),
   });
+
   return createApp({
     config,
     db: options.db,
@@ -60,6 +63,7 @@ export async function createAccount(db: Database, role: Role, email = `${role}@e
   const [row] = await db('users')
     .insert({ email, role, password_hash: await hashPassword(PASSWORD) })
     .returning('id');
+
   return row.id as string;
 }
 
@@ -77,16 +81,25 @@ export async function attemptLogin(
     .post('/admin/login')
     .type('form')
     .send({ email, password, _csrf: csrfFrom(page.text) });
+
   return { agent, response };
 }
 
 /** A signed-in browser-like client plus the CSRF token it must send with mutations. */
 export async function signIn(app: Express, email: string) {
   const { agent, response } = await attemptLogin(app, email, PASSWORD);
-  if (response.status !== 303) throw new Error(`Login failed with ${response.status}`);
+
+  if (response.status !== 303) {
+    throw new Error(`Login failed with ${response.status}`);
+  }
+
   const home = await agent.get('/admin');
   const cookies = ([] as string[]).concat(home.headers['set-cookie'] ?? []);
   const token = cookies.map((cookie) => /^XSRF-TOKEN=([^;]+)/.exec(cookie)?.[1]).find(Boolean);
-  if (!token) throw new Error('No CSRF cookie');
+
+  if (!token) {
+    throw new Error('No CSRF cookie');
+  }
+
   return { agent, csrf: { 'x-xsrf-token': decodeURIComponent(token) } };
 }

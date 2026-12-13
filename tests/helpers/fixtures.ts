@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import type { Database } from '../../src/infrastructure/database/connection.js';
 
 const HOUR = 3_600_000;
+
 export const hoursFromNow = (hours: number) => new Date(Date.now() + hours * HOUR);
 
 export async function insertEvent(db: Database, overrides: Record<string, unknown> = {}) {
@@ -15,6 +16,7 @@ export async function insertEvent(db: Database, overrides: Record<string, unknow
       ...overrides,
     })
     .returning('*');
+
   return row;
 }
 
@@ -33,6 +35,7 @@ export async function insertSession(
       ...overrides,
     })
     .returning('*');
+
   return row;
 }
 
@@ -43,12 +46,17 @@ export async function insertAttendees(db: Database, count: number): Promise<stri
     email: `${randomUUID()}@example.test`,
   }));
   const inserted: { id: string }[] = await db('attendees').insert(rows).returning('id');
+
   return inserted.map((row) => row.id);
 }
 
 export async function insertAttendee(db: Database): Promise<string> {
   const [id] = await insertAttendees(db, 1);
-  if (!id) throw new Error('No attendee inserted');
+
+  if (!id) {
+    throw new Error('No attendee inserted');
+  }
+
   return id;
 }
 
@@ -57,6 +65,7 @@ export async function confirmedCount(db: Database, sessionId: string): Promise<n
     .where({ session_id: sessionId, status: 'confirmed' })
     .count<{ count: string }>('*')
     .first();
+
   return Number(row?.count ?? 0);
 }
 

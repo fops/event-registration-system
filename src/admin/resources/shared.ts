@@ -14,7 +14,11 @@ export function allowed(
   resource: ResourceId,
   action: string,
 ): Action<ActionResponse>['isAccessible'] {
-  return ({ currentAdmin }) => can(currentUser(currentAdmin).role, resource, action);
+  return ({ currentAdmin }) => {
+    const { role } = currentUser(currentAdmin);
+
+    return can(role, resource, action);
+  };
 }
 
 /** Read actions, plus the generic bulk delete that would bypass the services. */

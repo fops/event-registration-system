@@ -6,6 +6,7 @@ function promisify(run: (done: (error: unknown) => void) => void): Promise<void>
     run((error) => {
       if (error) {
         reject(error);
+
         return;
       }
 

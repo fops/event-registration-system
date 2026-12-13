@@ -9,11 +9,17 @@ const Bucket = storage.bucket;
 const exists = await client.send(new HeadBucketCommand({ Bucket })).then(
   () => true,
   (error: unknown) => {
-    if (error instanceof Error && error.name === 'NotFound') return false;
+    if (error instanceof Error && error.name === 'NotFound') {
+      return false;
+    }
+
     throw error;
   },
 );
 
-if (!exists) await client.send(new CreateBucketCommand({ Bucket }));
+if (!exists) {
+  await client.send(new CreateBucketCommand({ Bucket }));
+}
+
 console.log(`Bucket "${Bucket}" is ready`);
 client.destroy();

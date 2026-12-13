@@ -19,7 +19,9 @@
     "rules": {
       "preset": "recommended",
       "style": {
-        "noNonNullAssertion": "error"
+        "noNonNullAssertion": "error",
+        "useBlockStatements": "error",
+        "noMagicNumbers": "error"
       },
       "suspicious": {
         "noExplicitAny": "error",
@@ -29,5 +31,17 @@
   },
   "files": {
     "includes": ["**", "!**/*.md"]
-  }
+  },
+  "overrides": [
+    {
+      "includes": ["**/*.constants.ts", "tests/**", "**/migrations/**", "*.config.*"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noMagicNumbers": "off"
+          }
+        }
+      }
+    }
+  ]
 }

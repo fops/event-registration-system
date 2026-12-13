@@ -32,6 +32,7 @@ export function errorHandler(logger: Logger): ErrorRequestHandler {
   return (error, req, res, next) => {
     if (res.headersSent) {
       next(error);
+
       return;
     }
 
@@ -47,6 +48,7 @@ export function errorHandler(logger: Logger): ErrorRequestHandler {
 
     if (isNavigation(req)) {
       res.send(errorPage(appError.message));
+
       return;
     }
 

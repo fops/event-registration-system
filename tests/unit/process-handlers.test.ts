@@ -9,6 +9,7 @@ function setup() {
   const shutdown = vi.fn();
   const log = pino({}, { write: (line: string) => lines.push(line) });
   registerProcessHandlers(target, log, shutdown);
+
   return { lines, target, shutdown };
 }
 

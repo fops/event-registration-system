@@ -1,25 +1,15 @@
 name: event-registration
 
+# Local values live in docker/local.env; nothing secret or environment-specific is in this file.
 x-app-env: &app-env
-  NODE_ENV: production
-  DATABASE_URL: postgres://app:app@db:5432/events
-  # Local only. COOKIE_SECURE=false because the local app is served over plain HTTP.
-  SESSION_SECRET: local-dev-only-session-secret-change-me
-  COOKIE_SECURE: "false"
-  S3_ENDPOINT: http://storage:8333
-  S3_REGION: us-east-1
-  S3_BUCKET: event-banners
-  S3_ACCESS_KEY_ID: local-access-key
-  S3_SECRET_ACCESS_KEY: local-secret-key
-  GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+  env_file: docker/local.env
+  environment:
+    GEMINI_API_KEY: ${GEMINI_API_KEY:-}
 
 services:
   db:
     image: postgres:17-alpine
-    environment:
-      POSTGRES_USER: app
-      POSTGRES_PASSWORD: app
-      POSTGRES_DB: events
+    env_file: docker/local.env
     ports:
       - "127.0.0.1:54320:5432"
     volumes:
@@ -47,10 +37,10 @@ services:
 
   # One-shot: creates the bucket and applies migrations before the app starts.
   setup:
+    <<: *app-env
     image: event-registration-app
     pull_policy: never
     command: sh -c "node dist/infrastructure/storage/init-bucket.js && node dist/infrastructure/database/migrate.js"
-    environment: *app-env
     depends_on:
       db:
         condition: service_healthy
@@ -58,12 +48,12 @@ services:
         condition: service_healthy
 
   app:
+    <<: *app-env
     build: .
     image: event-registration-app
     # Same memory budget as the free Render instance.
     mem_limit: 512m
     restart: unless-stopped
-    environment: *app-env
     ports:
       - "127.0.0.1:3000:3000"
     depends_on:

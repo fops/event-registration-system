@@ -5,6 +5,9 @@ import { useNavigate } from 'react-router';
 
 const api = new ApiClient();
 
+/** Enough to recognise a selection without a page of titles. */
+const NAMES_SHOWN = 20;
+
 /** AdminJS triggers component-less actions with GET; this posts instead, with the CSRF token. */
 export default function ConfirmAction({ action, resource, record, records }: ActionProps) {
   const [busy, setBusy] = useState(false);
@@ -15,12 +18,19 @@ export default function ConfirmAction({ action, resource, record, records }: Act
   const confirm = async () => {
     setBusy(true);
     const target = { resourceId: resource.id, actionName: action.name, method: 'post' as const };
+
     try {
       const { data } = records
         ? await api.bulkAction({ ...target, recordIds: records.map((item) => item.id) })
         : await api.recordAction({ ...target, recordId: record?.id ?? '' });
-      if (data.notice) notify(data.notice);
-      if (data.redirectUrl) navigate(data.redirectUrl);
+
+      if (data.notice) {
+        notify(data.notice);
+      }
+
+      if (data.redirectUrl) {
+        navigate(data.redirectUrl);
+      }
     } catch {
       notify({ message: 'The request failed. Please try again.', type: 'error' });
     } finally {
@@ -31,11 +41,11 @@ export default function ConfirmAction({ action, resource, record, records }: Act
   return (
     <Box variant="white">
       <H4>{action.custom?.message}</H4>
-      {names.slice(0, 20).map((name, index) => (
+      {names.slice(0, NAMES_SHOWN).map((name, index) => (
         // biome-ignore lint/suspicious/noArrayIndexKey: titles repeat and the list is static
         <Text key={index}>{name}</Text>
       ))}
-      {names.length > 20 && <Text>and {names.length - 20} more</Text>}
+      {names.length > NAMES_SHOWN && <Text>and {names.length - NAMES_SHOWN} more</Text>}
       <Box mt="xl">
         <Button variant="contained" color="primary" onClick={confirm} disabled={busy}>
           Confirm

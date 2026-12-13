@@ -42,11 +42,13 @@ describe('banner consistency', () => {
       AS $$ BEGIN RAISE EXCEPTION 'simulated failure'; END $$;
       CREATE TRIGGER fail_update BEFORE UPDATE ON events
       FOR EACH ROW EXECUTE FUNCTION fail_update();`);
+
     try {
       await expect(uploadBanner(context, storage, event.id, PNG)).rejects.toThrow('simulated');
     } finally {
       await db.raw('DROP TRIGGER fail_update ON events; DROP FUNCTION fail_update()');
     }
+
     expect(await bannerKey(event.id)).toBe('banners/old.png');
     expect([...objects.keys()]).toEqual(['banners/old.png']);
   });
@@ -147,6 +149,7 @@ describe('assistant', () => {
         throw new AppError('AI_PROVIDER_UNAVAILABLE', 'The assistant is unavailable right now.');
       },
     };
+
     for (const ai of [broken, null]) {
       const { agent, csrf } = await signIn(await testApp({ db, ai }), 'admin@example.test');
       const answer = await agent.post('/admin/api/assistant').set(csrf).send(question).expect(503);

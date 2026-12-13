@@ -46,6 +46,7 @@ export default function BannerField({ property, record, where }: BasePropertyPro
 
     if (file.size > maxBytes) {
       notify({ message: 'The banner must be 5 MB or smaller.', type: 'error' });
+
       return;
     }
 

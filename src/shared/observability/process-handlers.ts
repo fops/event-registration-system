@@ -19,6 +19,7 @@ export function registerProcessHandlers(
     log.fatal({ err: error }, 'uncaught exception');
     shutdown('uncaughtException', 1);
   });
+
   for (const signal of ['SIGTERM', 'SIGINT']) {
     target.once(signal, () => {
       shutdown(signal, 0);

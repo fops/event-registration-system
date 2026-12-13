@@ -27,6 +27,7 @@ async function setup(eventOverrides = {}, sessionOverrides = {}) {
   const event = await insertEvent(db, eventOverrides);
   const session = await insertSession(db, event.id, sessionOverrides);
   const attendeeId = await insertAttendee(db);
+
   return { event, session, attendeeId };
 }
 

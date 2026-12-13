@@ -31,6 +31,7 @@ beforeAll(async () => {
   list = async (resource, query = '') => {
     const url = `/admin/api/resources/${resource}/actions/list?${query}`;
     const response = await agent.get(url).expect(200);
+
     return response.body.records.map((record: { params: unknown }) => record.params);
   };
 });

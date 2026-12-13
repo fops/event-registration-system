@@ -11,6 +11,7 @@ function tooLarge(cause?: unknown): AppError {
 const limitSize: RequestHandler = (req, _res, next) => {
   if (req.method === 'GET' || req.method === 'HEAD') {
     next();
+
     return;
   }
 
@@ -29,6 +30,7 @@ const rejectFiles: RequestHandler = async (req, _res, next) => {
 
   if (uploaded.length === 0) {
     next();
+
     return;
   }
 

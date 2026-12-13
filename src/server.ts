@@ -21,6 +21,7 @@ function shutdown(reason: string, exitCode: number): void {
   if (stopping) {
     return;
   }
+
   stopping = true;
   log.info({ reason }, 'shutting down');
 
@@ -54,6 +55,7 @@ const server = app.listen(config.port, (error) => {
   if (error) {
     throw error;
   }
+
   log.info({ port: config.port, assistant: Boolean(apiKey) }, 'server started');
 });
 

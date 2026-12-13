@@ -79,6 +79,7 @@ export function authRoutes(options: { db: Database; basePath: string }): Router 
 
       if (!user) {
         render(req, res, HTTP_STATUS.UNAUTHORIZED, LOGIN_MESSAGES.invalid);
+
         return;
       }
 
