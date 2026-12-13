@@ -10,7 +10,7 @@ COPY tsconfig.json tsconfig.build.json ./
 COPY src ./src
 RUN pnpm build
 # Bundle the admin UI now: doing it at start-up is too slow for a 0.1 CPU instance.
-RUN NODE_ENV=production pnpm build:admin
+RUN pnpm build:admin
 
 FROM base AS production-dependencies
 COPY package.json pnpm-lock.yaml ./
