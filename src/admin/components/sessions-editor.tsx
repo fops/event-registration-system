@@ -1,6 +1,6 @@
 import { Box, Button, Input, Label, Text } from '@adminjs/design-system';
 import { ApiClient, type BasePropertyProps, useCurrentAdmin, useNotice } from 'adminjs';
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import type { SessionsEditorProps } from '../admin.types.js';
 
 const api = new ApiClient();
@@ -16,6 +16,8 @@ type Session = {
   ends_at: string;
   capacity: string;
   confirmed: number;
+  /** The stored timestamps, or the event's own for a new row. */
+  original: { starts_at: string; ends_at: string };
 };
 
 type Row = Session & { key: string; errors: Record<string, { message: string }> };
@@ -38,6 +40,13 @@ const toLocalInput = (iso: string) => {
 };
 const toIso = (local: string) => (local ? new Date(local).toISOString() : '');
 
+/*
+ * The input holds whole minutes only. An untouched field is sent back exactly as stored;
+ * otherwise a time with seconds would move earlier and could fall outside the event.
+ */
+const unchangedOrNew = (local: string, original: string | undefined) =>
+  original && toLocalInput(original) === local ? original : toIso(local);
+
 const toRow = (session: Record<string, unknown>): Row => ({
   key: String(session.id),
   id: String(session.id),
@@ -46,6 +55,7 @@ const toRow = (session: Record<string, unknown>): Row => ({
   ends_at: toLocalInput(String(session.ends_at)),
   capacity: String(session.capacity),
   confirmed: Number(session.confirmed),
+  original: { starts_at: String(session.starts_at), ends_at: String(session.ends_at) },
   errors: {},
 });
 
@@ -58,6 +68,10 @@ export default function SessionsEditor({ property, record, where }: BaseProperty
   const [saving, setSaving] = useState<string | null>(null);
   const [currentAdmin] = useCurrentAdmin();
   const notify = useNotice();
+  // useNotice returns a new function on every render; as an effect dependency it would refetch
+  // endlessly, so effects reach it through a ref.
+  const notifyRef = useRef(notify);
+  notifyRef.current = notify;
   const eventId = record?.id;
 
   const load = useCallback(async () => {
@@ -76,9 +90,9 @@ export default function SessionsEditor({ property, record, where }: BaseProperty
 
   useEffect(() => {
     load().catch(() => {
-      notify({ message: 'Sessions could not be loaded.', type: 'error' });
+      notifyRef.current({ message: 'Sessions could not be loaded.', type: 'error' });
     });
-  }, [load, notify]);
+  }, [load]);
 
   if (!eventId) {
     return <Text mb="xl">Save the event first, then add its sessions here.</Text>;
@@ -100,6 +114,7 @@ export default function SessionsEditor({ property, record, where }: BaseProperty
         ends_at: toLocalInput(record.params.ends_at),
         capacity: String(defaultCapacity),
         confirmed: 0,
+        original: { starts_at: record.params.starts_at, ends_at: record.params.ends_at },
         errors: {},
       },
     ]);
@@ -108,8 +123,8 @@ export default function SessionsEditor({ property, record, where }: BaseProperty
     setSaving(row.key);
     const data = {
       title: row.title,
-      starts_at: toIso(row.starts_at),
-      ends_at: toIso(row.ends_at),
+      starts_at: unchangedOrNew(row.starts_at, row.original.starts_at),
+      ends_at: unchangedOrNew(row.ends_at, row.original.ends_at),
       capacity: row.capacity,
       // Not editable inline, so resend what is there.
       ...(row.id ? {} : { event_id: eventId }),
@@ -163,7 +178,7 @@ export default function SessionsEditor({ property, record, where }: BaseProperty
         <span />
       </Box>
       {rows.map((row) => (
-        <Box key={row.key} mt="default" style={grid}>
+        <Box key={row.key} mt="default" style={grid} data-testid="session-row">
           {COLUMNS.map((column) => (
             <Box key={column.name}>
               <Input

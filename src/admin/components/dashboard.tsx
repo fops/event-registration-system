@@ -1,6 +1,6 @@
 import { Box, H2, Link, Text } from '@adminjs/design-system';
 import { ApiClient, useNotice } from 'adminjs';
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import type { DashboardData } from '../admin.types.js';
 
 const api = new ApiClient();
@@ -9,15 +9,19 @@ const api = new ApiClient();
 export default function Dashboard() {
   const [dashboard, setDashboard] = useState<DashboardData | null>(null);
   const notify = useNotice();
+  // useNotice returns a new function on every render; as an effect dependency it would refetch
+  // endlessly, so effects reach it through a ref.
+  const notifyRef = useRef(notify);
+  notifyRef.current = notify;
 
   useEffect(() => {
     void api
       .getDashboard()
       .then(({ data }) => setDashboard(data as DashboardData))
       .catch(() => {
-        notify({ message: 'The dashboard could not be loaded.', type: 'error' });
+        notifyRef.current({ message: 'The dashboard could not be loaded.', type: 'error' });
       });
-  }, [notify]);
+  }, []);
 
   return (
     <Box variant="white" m="xl">

@@ -9,7 +9,7 @@ import {
   Text,
 } from '@adminjs/design-system';
 import { ApiClient, type BasePropertyProps, type RecordJSON, useNotice } from 'adminjs';
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import type { RelatedProps } from '../admin.types.js';
 
 const api = new ApiClient();
@@ -21,6 +21,10 @@ export default function RelatedRegistrations({ property, record }: BasePropertyP
   const [rows, setRows] = useState<RecordJSON[]>([]);
   const [total, setTotal] = useState(0);
   const notify = useNotice();
+  // useNotice returns a new function on every render; as an effect dependency it would refetch
+  // endlessly, so effects reach it through a ref.
+  const notifyRef = useRef(notify);
+  notifyRef.current = notify;
   const id = record?.id;
   const other = filterBy === 'session_id' ? 'attendee_id' : 'session_id';
 
@@ -42,9 +46,9 @@ export default function RelatedRegistrations({ property, record }: BasePropertyP
         setTotal(Number(meta.total));
       })
       .catch(() => {
-        notify({ message: 'Registrations could not be loaded.', type: 'error' });
+        notifyRef.current({ message: 'Registrations could not be loaded.', type: 'error' });
       });
-  }, [filterBy, id, notify, pageSize, resource]);
+  }, [filterBy, id, pageSize, resource]);
 
   return (
     <Box mb="xl">

@@ -7,3 +7,5 @@ dist/
 *.log
 coverage/
 .claude/
+test-results/
+playwright-report/

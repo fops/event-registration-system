@@ -11,19 +11,6 @@ permissions:
 jobs:
   verify:
     runs-on: ubuntu-latest
-    services:
-      postgres:
-        image: postgres:17-alpine
-        env:
-          POSTGRES_USER: app
-          POSTGRES_PASSWORD: app
-          POSTGRES_DB: events_test
-        ports:
-          - 54320:5432
-        options: >-
-          --health-cmd "pg_isready -U app -d events_test"
-          --health-interval 3s
-          --health-retries 20
     steps:
       - uses: actions/checkout@v7
       - uses: pnpm/action-setup@v6
@@ -31,10 +18,14 @@ jobs:
         with:
           node-version: 24
           cache: pnpm
+      # The same PostgreSQL and S3 services used locally.
+      - run: docker compose up -d --wait db storage
       - run: pnpm install --frozen-lockfile
       - run: pnpm lint
       - run: pnpm typecheck
-      # The test setup applies every migration to an empty database.
-      - run: pnpm test
-      - run: pnpm build
+      # Applies every migration to an empty database and enforces the coverage threshold.
+      - run: pnpm test --coverage
+      - run: pnpm exec playwright install --with-deps chromium
+      - run: cp .env.example .env && pnpm build && pnpm storage:init
+      - run: pnpm test:e2e
       - run: docker build -t event-registration .

@@ -18,7 +18,8 @@
     "typecheck": "tsc --noEmit",
     "lint": "biome check . && eslint .",
     "format": "biome check --write .",
-    "test": "vitest run"
+    "test": "vitest run",
+    "test:e2e": "pnpm build && pnpm build:admin && playwright test"
   },
   "pnpm": {
     "overrides": {
@@ -57,6 +58,7 @@
   },
   "devDependencies": {
     "@biomejs/biome": "^2.6.11",
+    "@playwright/test": "^1.66.0",
     "@stylistic/eslint-plugin": "^6.1.0",
     "@types/express": "^5.0.6",
     "@types/express-formidable": "^1.2.4",
