@@ -1,4 +1,4 @@
-import { afterAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cancelEvent } from '../../src/features/events/services/cancel-event.js';
 import { updateEvent } from '../../src/features/events/services/update-event.js';
 import { cancelRegistration } from '../../src/features/registrations/services/cancel-registration.js';
@@ -92,7 +92,7 @@ describe('concurrent operations', () => {
     expect(rejectionCodes(results).every((code) => allowed.includes(code))).toBe(true);
   });
 
-  it('accepts no registration after an event cancellation commits', async () => {
+  it('stays consistent when an event is cancelled during a rush of registrations', async () => {
     const { event, session } = await setup(50);
     const attendees = await insertAttendees(db, 20);
 
@@ -103,9 +103,38 @@ describe('concurrent operations', () => {
     ]);
 
     expect(rejectionCodes(results).every((code) => code === 'EVENT_NOT_PUBLISHED')).toBe(true);
-    const { updated_at: cancelledAt } = await db('events').where({ id: event.id }).first();
-    const late = await db('registrations').where('registered_at', '>', cancelledAt).first();
-    expect(late).toBeUndefined();
+    const succeeded = results.filter((result) => result.status === 'fulfilled').length - 1;
+    expect(await confirmedCount(db, session.id)).toBe(succeeded);
+  });
+
+  // Timestamps cannot show commit order (now() is when a transaction began), so this test
+  // forces the interleaving: a cancellation is written but not yet committed.
+  it('makes a registration wait for a cancellation in progress, then refuses it', async () => {
+    const { event, session } = await setup();
+    const attendeeId = await insertAttendee(db);
+    const cancelling = await db.transaction();
+    await cancelling('events').where({ id: event.id }).forUpdate().first();
+    await cancelling('events').where({ id: event.id }).update({ status: 'cancelled' });
+
+    try {
+      const attempt = register(session.id, attendeeId).then(
+        () => 'registered',
+        (error: { code: string }) => error.code,
+      );
+      await vi.waitFor(async () => {
+        const { rows } = await db.raw('SELECT 1 FROM pg_locks WHERE NOT granted');
+        expect(rows.length).toBeGreaterThan(0);
+      });
+      await cancelling.commit();
+
+      expect(await attempt).toBe('EVENT_NOT_PUBLISHED');
+      expect(await confirmedCount(db, session.id)).toBe(0);
+    } finally {
+      // A failed expectation must not leave the lock held for the rest of the run.
+      if (!cancelling.isCompleted()) {
+        await cancelling.rollback();
+      }
+    }
   });
 
   it('never leaves a session outside its event when both change at once', async () => {
