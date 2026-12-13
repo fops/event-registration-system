@@ -18,6 +18,8 @@ type Session = {
   confirmed: number;
   /** The stored timestamps, or the event's own for a new row. */
   original: { starts_at: string; ends_at: string };
+  /** Edited since it was loaded or saved. */
+  dirty?: boolean;
 };
 
 type Row = Session & { key: string; errors: Record<string, { message: string }> };
@@ -59,13 +61,26 @@ const toRow = (session: Record<string, unknown>): Row => ({
   errors: {},
 });
 
+/**
+ * The stored sessions, except that rows with unsaved edits keep what was typed. The row just saved
+ * takes the stored version. Rows not created yet stay at the end.
+ */
+const merge = (current: Row[], stored: Row[], savedKey?: string): Row[] => [
+  ...stored.map((fresh) => {
+    const edited = current.find((row) => row.key === fresh.key && row.dirty);
+
+    return edited && fresh.key !== savedKey ? { ...edited, confirmed: fresh.confirmed } : fresh;
+  }),
+  ...current.filter((row) => !row.id),
+];
+
 /** Inline create and edit of an event's sessions. Each row is validated and saved on its own. */
 export default function SessionsEditor({ property, record, where }: BasePropertyProps) {
   const custom = property.custom as unknown as SessionsEditorProps;
   const { editorRole, defaultCapacity, eventResource, sessionResource } = custom;
   const { listAction, createAction, editAction } = custom;
   const [rows, setRows] = useState<Row[]>([]);
-  const [saving, setSaving] = useState<string | null>(null);
+  const [saving, setSaving] = useState<ReadonlySet<string>>(new Set());
   const [currentAdmin] = useCurrentAdmin();
   const notify = useNotice();
   // useNotice returns a new function on every render; as an effect dependency it would refetch
@@ -74,19 +89,22 @@ export default function SessionsEditor({ property, record, where }: BaseProperty
   notifyRef.current = notify;
   const eventId = record?.id;
 
-  const load = useCallback(async () => {
-    if (!eventId) {
-      return;
-    }
+  const load = useCallback(
+    async (savedKey?: string) => {
+      if (!eventId) {
+        return;
+      }
 
-    const { data } = await api.recordAction({
-      resourceId: eventResource,
-      recordId: eventId,
-      actionName: listAction,
-    });
-    const sessions = (data as unknown as { sessions: Record<string, unknown>[] }).sessions;
-    setRows((current) => [...sessions.map(toRow), ...current.filter((row) => !row.id)]);
-  }, [eventId, eventResource, listAction]);
+      const { data } = await api.recordAction({
+        resourceId: eventResource,
+        recordId: eventId,
+        actionName: listAction,
+      });
+      const sessions = (data as unknown as { sessions: Record<string, unknown>[] }).sessions;
+      setRows((current) => merge(current, sessions.map(toRow), savedKey));
+    },
+    [eventId, eventResource, listAction],
+  );
 
   useEffect(() => {
     load().catch(() => {
@@ -102,7 +120,9 @@ export default function SessionsEditor({ property, record, where }: BaseProperty
     where === 'edit' && currentAdmin?.role === editorRole && record.params.status !== 'cancelled';
 
   const change = (key: string, name: string, value: string) =>
-    setRows((current) => current.map((row) => (row.key === key ? { ...row, [name]: value } : row)));
+    setRows((current) =>
+      current.map((row) => (row.key === key ? { ...row, [name]: value, dirty: true } : row)),
+    );
 
   const addRow = () =>
     setRows((current) => [
@@ -120,13 +140,12 @@ export default function SessionsEditor({ property, record, where }: BaseProperty
     ]);
 
   const save = async (row: Row) => {
-    setSaving(row.key);
+    setSaving((keys) => new Set(keys).add(row.key));
     const data = {
       title: row.title,
       starts_at: unchangedOrNew(row.starts_at, row.original.starts_at),
       ends_at: unchangedOrNew(row.ends_at, row.original.ends_at),
       capacity: row.capacity,
-      // Not editable inline, so resend what is there.
       ...(row.id ? {} : { event_id: eventId }),
     };
 
@@ -154,12 +173,12 @@ export default function SessionsEditor({ property, record, where }: BaseProperty
       } else {
         notify({ message: 'Session saved', type: 'success' });
         setRows((current) => current.filter((r) => r.key !== row.key || r.id));
-        await load();
+        await load(row.key);
       }
     } catch {
       notify({ message: 'The session could not be saved.', type: 'error' });
     } finally {
-      setSaving(null);
+      setSaving((keys) => new Set([...keys].filter((key) => key !== row.key)));
     }
   };
 
@@ -185,7 +204,7 @@ export default function SessionsEditor({ property, record, where }: BaseProperty
                 type={column.type}
                 aria-label={column.label}
                 value={row[column.name]}
-                disabled={!editable}
+                disabled={!editable || saving.has(row.key)}
                 style={{ width: '100%' }}
                 onChange={(event: React.ChangeEvent<HTMLInputElement>) =>
                   change(row.key, column.name, event.target.value)
@@ -202,7 +221,7 @@ export default function SessionsEditor({ property, record, where }: BaseProperty
               type="button"
               size="sm"
               variant="outlined"
-              disabled={saving === row.key}
+              disabled={saving.has(row.key)}
               onClick={() => save(row)}
             >
               {row.id ? 'Save' : 'Create'}

@@ -1,6 +1,6 @@
 import type { Express } from 'express';
 import request from 'supertest';
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 import type { GithubClient, GithubIdentity } from '../../src/features/auth/github/github.types.js';
 import { createGithubClient } from '../../src/features/auth/github/github-client.js';
 import { createAccount, signIn, testApp } from '../helpers/app.js';
@@ -15,10 +15,9 @@ const fake: GithubClient = {
   fetchIdentity: async () => identity,
 };
 
-beforeAll(async () => {
-  app = await testApp({ db, github: fake });
-});
 beforeEach(async () => {
+  // A new app each time, so one test's attempts do not count against another's rate limit.
+  app = await testApp({ db, github: fake });
   await truncateAll(db);
   identity = { id: '1001', verifiedEmail: 'staff@example.test' };
   await createAccount(db, 'staff');
@@ -64,6 +63,26 @@ describe('GitHub sign-in', () => {
     await db('users').update({ is_active: false });
     const { callback } = await signInThroughGithub();
     expect(callback.status).toBe(401);
+  });
+
+  it('moves the identity from a deactivated account to a new invitation', async () => {
+    await signInThroughGithub();
+    await db('users').update({ is_active: false });
+    await createAccount(db, 'staff', 'moved@example.test');
+    identity = { id: '1001', verifiedEmail: 'moved@example.test' };
+
+    expect((await signInThroughGithub()).callback.status).toBe(303);
+    expect(await db('users').orderBy('email')).toMatchObject([
+      { email: 'moved@example.test', github_id: '1001' },
+      { email: 'staff@example.test', github_id: null },
+    ]);
+  });
+
+  it('clears out expired login sessions', async () => {
+    await db('user_sessions').insert({ sid: 'expired', sess: '{}', expires_at: new Date(0) });
+    await signInThroughGithub();
+
+    expect(await db('user_sessions').where({ sid: 'expired' })).toHaveLength(0);
   });
 
   it('follows the linked id, not the email, after the first sign-in', async () => {

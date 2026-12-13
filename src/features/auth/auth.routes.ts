@@ -1,4 +1,4 @@
-import express, { type Request, type Response, Router } from 'express';
+import express, { type ErrorRequestHandler, type Request, type Response, Router } from 'express';
 import { ipKeyGenerator, rateLimit } from 'express-rate-limit';
 import type { Database } from '../../infrastructure/database/connection.js';
 import { HTTP_STATUS } from '../../shared/constants/http.constants.js';
@@ -11,11 +11,10 @@ import {
   LOGIN_RATE_LIMIT,
   SESSION_COOKIE,
 } from './auth.constants.js';
-import { deleteExpiredSessions } from './auth.queries.js';
 import { GITHUB_ROUTES } from './github/github.constants.js';
 import { githubRoutes } from './github/github.routes.js';
 import type { GithubClient } from './github/github.types.js';
-import { csrfProtection, csrfToken } from './middleware/csrf.js';
+import { csrfProtection, csrfToken, isCsrfError } from './middleware/csrf.js';
 import { endSession, startSession } from './services/start-session.js';
 import { verifyCredentials } from './services/verify-credentials.js';
 import { loginPage } from './views/login-page.js';
@@ -68,6 +67,17 @@ export function authRoutes(options: {
       },
     });
 
+  // A login page left open outlives its token: show the form again rather than an API error.
+  const renderIfStale: ErrorRequestHandler = (error, req, res, next) => {
+    if (!isCsrfError(error)) {
+      next(error);
+
+      return;
+    }
+
+    render(req, res, HTTP_STATUS.FORBIDDEN, LOGIN_MESSAGES.expired);
+  };
+
   if (github) {
     router.use(githubRoutes({ db, client: github, basePath, renderLogin: render }));
   }
@@ -86,7 +96,8 @@ export function authRoutes(options: {
     ),
     limiter(LOGIN_RATE_LIMIT.perAccount, accountKey),
     csrfProtection,
-    async (req, res) => {
+    renderIfStale,
+    async (req: Request, res: Response) => {
       const user = await verifyCredentials({ db, log: req.log }, req.body);
 
       if (!user) {
@@ -95,8 +106,7 @@ export function authRoutes(options: {
         return;
       }
 
-      await startSession(req, user.id);
-      await deleteExpiredSessions(db);
+      await startSession(db, req, user.id);
 
       req.log.info({ userId: user.id }, 'signed in');
       res.redirect(HTTP_STATUS.SEE_OTHER, basePath);

@@ -33,6 +33,13 @@ export async function findActiveUserByGithubId(
   return user;
 }
 
+/** Frees a GitHub identity held by a deactivated account, which cannot sign in with it. */
+export async function releaseGithubId(db: Knex, githubId: string): Promise<void> {
+  await users(db)
+    .where({ github_id: githubId, is_active: false })
+    .update({ github_id: null, updated_at: db.fn.now() });
+}
+
 /** Links only an account that has no GitHub identity yet; returns whether it did. */
 export async function linkGithubId(db: Knex, id: string, githubId: string): Promise<boolean> {
   const linked = await users(db)

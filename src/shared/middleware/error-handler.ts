@@ -1,4 +1,5 @@
 import type { ErrorRequestHandler, Request } from 'express';
+import { CSRF_ERROR_CODE } from '../../features/auth/auth.constants.js';
 import { HTTP_STATUS } from '../constants/http.constants.js';
 import { AppError } from '../errors/app-error.js';
 import { toAppError } from '../errors/postgres.js';
@@ -9,8 +10,6 @@ const BODY_PARSER_ERRORS: Record<string, AppError> = {
   'entity.too.large': new AppError('PAYLOAD_TOO_LARGE', 'The request is too large.'),
   'entity.parse.failed': new AppError('VALIDATION_ERROR', 'The request body is malformed.'),
 };
-
-const CSRF_ERROR_CODE = 'EBADCSRFTOKEN';
 
 function normalise(error: { code?: string; type?: string }): AppError {
   if (error?.code === CSRF_ERROR_CODE) {

@@ -3,7 +3,7 @@ import { E2E_PORT } from './e2e.constants.js';
 import { expect, test } from './fixtures.js';
 
 async function openRecord(page: Page, resource: string, name: string, action: 'show' | 'edit') {
-  const filter = resource === 'events' ? 'name' : 'full_name';
+  const filter = { events: 'name', sessions: 'title' }[resource] ?? 'full_name';
   await page.goto(`/admin/resources/${resource}?filters.${filter}=${encodeURIComponent(name)}`);
   await page.getByRole('cell', { name }).first().click();
   await expect(page).toHaveURL(/records\/[0-9a-f-]+\/show/);
@@ -35,6 +35,61 @@ test('creates and edits sessions inline on the event page', async ({ asAdmin: pa
   await saved.getByLabel('Capacity').fill('0');
   await saved.getByRole('button', { name: 'Save' }).click();
   await expect(saved.getByText('must be greater than zero')).toBeVisible();
+});
+
+test('keeps the description when a session is saved inline', async ({ asAdmin: page }) => {
+  await openRecord(page, 'events', 'Editor Sandbox', 'edit');
+  const morning = page.getByTestId('session-row').nth(0);
+  await morning.getByLabel('Capacity').fill('11');
+  await morning.getByRole('button', { name: 'Save' }).click();
+  await expect(page.getByText('Session saved')).toBeVisible();
+
+  await openRecord(page, 'sessions', 'Morning', 'show');
+  await expect(page.getByText('Bring a laptop.')).toBeVisible();
+});
+
+test('keeps unsaved edits when another row is saved', async ({ asAdmin: page }) => {
+  await openRecord(page, 'events', 'Editor Sandbox', 'edit');
+  const rows = page.getByTestId('session-row');
+  await rows.nth(0).getByLabel('Title').fill('Not saved yet');
+  await rows.nth(1).getByLabel('Capacity').fill('12');
+  await rows.nth(1).getByRole('button', { name: 'Save' }).click();
+  await expect(page.getByText('Session saved')).toBeVisible();
+  // The reload has finished once the button is usable again.
+  await expect(rows.nth(1).getByRole('button', { name: 'Save' })).toBeEnabled();
+
+  await expect(rows.nth(0).getByLabel('Title')).toHaveValue('Not saved yet');
+});
+
+test('keeps a row locked while it and another row are saving', async ({ asAdmin: page }) => {
+  const held: (() => void)[] = [];
+  await page.route('**/api/resources/sessions/actions/new', async (route) => {
+    await new Promise<void>((release) => held.push(release));
+    await route.continue();
+  });
+  await openRecord(page, 'events', 'Editor Sandbox', 'edit');
+  const rows = page.getByTestId('session-row');
+  await expect(rows).toHaveCount(2);
+
+  for (const [index, title] of [
+    [2, 'First added'],
+    [3, 'Second added'],
+  ] as const) {
+    await page.getByRole('button', { name: 'Add session' }).click();
+    await rows.nth(index).getByLabel('Title').fill(title);
+  }
+
+  const first = rows.nth(2).getByRole('button', { name: 'Create' });
+  await first.click();
+  await rows.nth(3).getByRole('button', { name: 'Create' }).click();
+  await expect.poll(() => held.length).toBe(2);
+  await expect(first).toBeDisabled();
+
+  for (const release of held) {
+    release();
+  }
+
+  await expect(page.getByText('Sessions (4)')).toBeVisible();
 });
 
 test('loads each panel once instead of refetching forever', async ({ asAdmin: page }) => {

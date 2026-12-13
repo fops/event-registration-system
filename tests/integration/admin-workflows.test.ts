@@ -97,6 +97,25 @@ describe('an administrator sets up an event', () => {
   });
 });
 
+describe('editing a session', () => {
+  it('keeps a description that is not sent, and clears one sent empty', async () => {
+    const event = await insertEvent(db);
+    const session = await insertSession(db, event.id, { description: 'Bring a laptop.' });
+    const form = {
+      title: 'Renamed',
+      starts_at: session.starts_at.toISOString(),
+      ends_at: session.ends_at.toISOString(),
+      capacity: '5',
+    };
+    const description = async () => (await db('sessions').first()).description;
+
+    await act(`sessions/records/${session.id}/edit`, form);
+    expect(await description()).toBe('Bring a laptop.');
+    await act(`sessions/records/${session.id}/edit`, { ...form, description: '' });
+    expect(await description()).toBe('');
+  });
+});
+
 describe('bulk publishing', () => {
   it('publishes what it can and explains what it cannot', async () => {
     const ready = await insertEvent(db, { status: 'draft', name: 'Ready' });
@@ -151,6 +170,16 @@ describe('deleting', () => {
     await db('registrations').delete();
     const last = await act(`sessions/records/${booked.id}/delete`);
     expect(last.notice.message).toContain('at least one session');
+  });
+
+  it('keeps the sessions of a cancelled event', async () => {
+    const event = await insertEvent(db, { status: 'cancelled' });
+    const session = await insertSession(db, event.id);
+
+    const result = await act(`sessions/records/${session.id}/delete`);
+
+    expect(result.notice.message).toContain('cancelled');
+    expect(await db('sessions')).toHaveLength(1);
   });
 
   it('removes an attendee who never registered', async () => {

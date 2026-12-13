@@ -1,4 +1,6 @@
 import type { Request } from 'express';
+import type { Database } from '../../../infrastructure/database/connection.js';
+import { deleteExpiredSessions } from '../auth.queries.js';
 import { csrfToken } from '../middleware/csrf.js';
 
 function promisify(run: (done: (error: unknown) => void) => void): Promise<void> {
@@ -16,7 +18,7 @@ function promisify(run: (done: (error: unknown) => void) => void): Promise<void>
 }
 
 /** A fresh session ID and CSRF token on every sign-in defeats session fixation. */
-export async function startSession(req: Request, userId: string): Promise<void> {
+export async function startSession(db: Database, req: Request, userId: string): Promise<void> {
   await promisify((done) => req.session.regenerate(done));
 
   req.session.userId = userId;
@@ -24,6 +26,7 @@ export async function startSession(req: Request, userId: string): Promise<void> 
   csrfToken(req, true);
 
   await promisify((done) => req.session.save(done));
+  await deleteExpiredSessions(db);
 }
 
 export async function endSession(req: Request): Promise<void> {

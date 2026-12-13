@@ -4,6 +4,7 @@ import { PASSWORD_LIMITS } from '../users/user.constants.js';
 export const SESSION_COOKIE = 'sid';
 export const CSRF_COOKIE = 'XSRF-TOKEN';
 export const CSRF_HEADER = 'x-xsrf-token';
+export const CSRF_ERROR_CODE = 'EBADCSRFTOKEN';
 
 export const SESSION_TIMEOUTS = {
   idleMs: 8 * HOUR_MS,
@@ -40,4 +41,5 @@ export const AUTH_ROUTES = {
 export const LOGIN_MESSAGES = {
   invalid: 'Invalid email or password.',
   rateLimited: 'Too many attempts. Try again in a few minutes.',
+  expired: 'This page expired. Please sign in again.',
 } as const;

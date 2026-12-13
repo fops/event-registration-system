@@ -1,5 +1,11 @@
 import { z } from 'zod';
-import { dateTime, optionalText, requiredText, timeRange } from '../../shared/validation/parse.js';
+import {
+  boundedText,
+  dateTime,
+  optionalText,
+  requiredText,
+  timeRange,
+} from '../../shared/validation/parse.js';
 import { SESSION_LIMITS } from './session.constants.js';
 
 const fields = {
@@ -18,5 +24,10 @@ export const createSessionInput = z
   .object({ ...fields, event_id: z.uuid('select an event') })
   .refine(timeRange.check, timeRange.params);
 
-/** A session cannot move to another event, so event_id is not accepted here. */
-export const updateSessionInput = z.object(fields).refine(timeRange.check, timeRange.params);
+/**
+ * A session cannot move to another event, so event_id is not accepted here. A description that is
+ * not sent is left as it is.
+ */
+export const updateSessionInput = z
+  .object({ ...fields, description: boundedText(SESSION_LIMITS.descriptionLength).optional() })
+  .refine(timeRange.check, timeRange.params);

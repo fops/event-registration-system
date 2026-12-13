@@ -104,7 +104,7 @@ export function githubRoutes(options: {
         return;
       }
 
-      await startSession(req, user.id);
+      await startSession(db, req, user.id);
       req.log.info({ userId: user.id }, 'signed in with GitHub');
       res.redirect(HTTP_STATUS.SEE_OTHER, basePath);
     } catch (error) {

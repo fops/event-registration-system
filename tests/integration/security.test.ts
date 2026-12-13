@@ -74,6 +74,20 @@ describe('authentication', () => {
     expect(after.match(/sid=([^;]+)/)?.[1]).not.toBe(before.match(/sid=([^;]+)/)?.[1]);
   });
 
+  it('shows a fresh login form when the page has gone stale', async () => {
+    const agent = request.agent(app);
+    await agent.get('/admin/login');
+    const response = await agent
+      .post('/admin/login')
+      .set('accept', 'text/html')
+      .type('form')
+      .send({ email: 'admin@example.test', password: PASSWORD, _csrf: 'stale' })
+      .expect(403);
+
+    expect(response.text).toContain('This page expired');
+    expect(response.text).toMatch(/name="_csrf" value="[^"]+"/);
+  });
+
   it('rate limits repeated failures', async () => {
     const limited = await testApp({ db });
     let status = 0;

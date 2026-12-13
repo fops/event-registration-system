@@ -40,8 +40,12 @@ export function requiredText(maxLength: number) {
   return text.pipe(z.string().min(1, 'is required').max(maxLength));
 }
 
+export function boundedText(maxLength: number) {
+  return text.pipe(z.string().max(maxLength));
+}
+
 export function optionalText(maxLength: number) {
-  return text.pipe(z.string().max(maxLength)).default('');
+  return boundedText(maxLength).default('');
 }
 
 export const email = z.string().trim().toLowerCase().pipe(z.email().max(MAX_EMAIL_LENGTH));
