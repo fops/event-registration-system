@@ -1,8 +1,8 @@
 # Event Registration
 
 An admin application for events, their sessions, attendees and seat-limited registrations.
-AdminJS generates the interface; business rules live in small use-case modules and hold up
-under concurrent requests.
+AdminJS generates the interface; business rules live in small service modules and hold up under
+concurrent requests.
 
 - **Live URL:** not deployed yet. See [Deployment](#deployment).
 - **Reviewer login (deployed):** provisioned at deploy time, not stored in this repository.
@@ -16,22 +16,27 @@ docker compose up --build -d                  # app, PostgreSQL, S3-compatible s
 docker compose exec app pnpm db:seed          # demo data
 ```
 
-Open <http://localhost:3000/admin>. These demo accounts work **only against a local database**:
+Open <http://localhost:3000/admin>. These demo accounts come from [docker/local.env](docker/local.env)
+and exist **only in a local database**:
 
 | Role  | Email              | Password               |
 |-------|--------------------|------------------------|
 | Admin | admin@example.test | `Admin-demo-pass-2026` |
 | Staff | staff@example.test | `Staff-demo-pass-2026` |
 
+The seed creates 500 events, 2,500 sessions, 15,000 attendees, about 51,000 registrations, 13
+users (one deactivated) and 40 banners.
+
 | Task                  | Command                                         |
 |-----------------------|-------------------------------------------------|
 | Logs                  | `docker compose logs -f app`                    |
-| Migrations            | `docker compose exec app pnpm db:migrate` (also run automatically by the one-shot `setup` service) |
+| Migrations            | `docker compose exec app pnpm db:migrate` (the one-shot `setup` service also runs them) |
 | Replace demo data     | `docker compose exec app pnpm db:seed --reset`  |
 | Stop                  | `docker compose down`                           |
 | Delete all local data | `docker compose down -v`                        |
 
-To enable the assistant locally, set `GEMINI_API_KEY` in your shell before `docker compose up`.
+To try the optional integrations locally, export `GEMINI_API_KEY`, or `GITHUB_CLIENT_ID` and
+`GITHUB_CLIENT_SECRET`, before `docker compose up`.
 
 ## Local development
 
@@ -39,7 +44,7 @@ Node 24 and pnpm 10.
 
 ```bash
 cp .env.example .env
-docker compose up -d db storage
+docker compose up -d --wait db storage
 pnpm install
 pnpm build            # the db:* and storage:init scripts run the compiled output
 pnpm storage:init
@@ -51,22 +56,24 @@ pnpm dev              # http://localhost:3000/admin, reloads on change
 ### Tests
 
 ```bash
-docker compose up -d db
-pnpm test             # rebuilds the events_test database on every run
+docker compose up -d --wait db storage
 pnpm lint && pnpm typecheck
+pnpm test --coverage                      # real PostgreSQL and S3; fails below 90%
+pnpm exec playwright install chromium     # once
+pnpm test:e2e                             # browser tests against the production build
 ```
 
-`db` creates `events_test` on first start. Tests use real PostgreSQL for locking and constraints;
-only object storage and the AI provider are faked.
+`db` creates `events_test` on first start; the browser tests create `events_e2e`. Only the AI
+provider, GitHub and (in most tests) object storage are faked.
 
-| File                    | Covers |
-|-------------------------|--------|
-| `unit/policies.test.ts` | Status transitions, role policy, input allowlisting, image detection, configuration |
-| `registration.test.ts`  | Registration, capacity, status transitions, date rules, database constraints |
-| `concurrency.test.ts`   | 30 requests for 5 seats, duplicates, cancel/capacity/event races |
-| `security.test.ts`      | Authentication, roles, direct API calls, CSRF, uploads, sessions |
-| `failures.test.ts`      | Storage and database failures, AI timeout, quota and budget |
-| `admin-lists.test.ts`   | Search, filters, computed columns |
+| Area | What is exercised |
+|------|-------------------|
+| Rules and concurrency | 30 requests for 5 seats; duplicates; cancel, capacity and event races; invariants enforced by the database alone |
+| Security | Roles by direct request, CSRF, session revocation, rate limits, upload validation, GitHub sign-in abuse cases |
+| Failure | Storage, database, AI and network failures; lost commit acknowledgement; lock timeouts; interrupted downloads |
+| Admin | Every action end to end, filters, hostile query parameters |
+| Browser | Inline editing, banner, bulk publish, registering, Staff restrictions, no refetch loops, no uncaught errors |
+| Data | Migrations roll back and reapply; seed data obeys the business rules |
 
 ## Configuration
 
@@ -87,10 +94,12 @@ disk, in-memory sessions or another database.
 | `DATABASE_POOL_MAX` | | `5` | Minimum is 0 |
 | `LOG_LEVEL` | | `info` | |
 | `GEMINI_API_KEY` | | | Empty disables the assistant |
-| `AI_MODEL` | | `gemini-3.5-flash-lite` | |
+| `AI_MODEL`, `AI_BASE_URL` | | `gemini-3.5-flash-lite`, Gemini API | |
 | `AI_DAILY_BUDGET` | | `200` | Application-wide, per UTC day |
 | `AI_TIMEOUT_MS` | | `10000` | |
-| `SEED_ADMIN_EMAIL/PASSWORD`, `SEED_STAFF_EMAIL/PASSWORD` | remote seeding | | |
+| `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET` | | | Both or neither; neither hides the button |
+| `APP_URL` | with GitHub | `RENDER_EXTERNAL_URL` | Public base URL for the callback |
+| `SEED_ADMIN_EMAIL/PASSWORD`, `SEED_STAFF_EMAIL/PASSWORD` | seeding | | No built-in defaults |
 
 ## Why this stack
 
@@ -100,14 +109,18 @@ disk, in-memory sessions or another database.
 | **Knex** instead of an ORM | The hard part is locking. `FOR SHARE`, `FOR UPDATE` and transaction scope are visible in the code. It is also what the official AdminJS SQL adapter uses. | Row types are declared by hand. |
 | **Express + TypeScript** | What AdminJS supports best. | |
 | **PostgreSQL locking** instead of distributed locks | The invariants live in one database, so the database is the right arbiter. No Redis to run or fail. | Event-wide operations briefly block that event's registrations. |
-| **Vertical slices** instead of layers | A rule, its validation and its queries sit in one folder, so a change or a review touches one place. | Some small repetition between slices. |
+| **Vertical slices** instead of horizontal layers | Everything about one capability sits in one folder. | Some small repetition between features. |
 | **Pino logs** instead of a monitoring stack | Request IDs plus the host's log viewer answer the questions this app will raise. | No dashboards or alerts. |
+
+**A trade-off made under time pressure:** AdminJS needed four workarounds (below) and ships old
+dependencies. I kept it and contained each problem at one seam instead of replacing the framework
+or forking it, because the assignment grades use of generated admin tooling.
 
 ### Working around AdminJS
 
 - Its SQL adapter can write to any column. It is subclassed to be **read-only**, to filter and sort
-  only allowlisted columns, and to never load `password_hash`
-  ([guarded-resource.ts](src/admin/guarded-resource.ts)). All writes go through use cases.
+  only allowlisted columns, and to never load password hashes
+  ([guarded-resource.ts](src/admin/guarded-resource.ts)). All writes go through services.
 - Its authenticated router has no CSRF protection and keeps the session ID at login, so login,
   logout and sessions are our own.
 - It runs component-less actions with `GET`. Publish, cancel and reactivate therefore have a
@@ -121,15 +134,22 @@ A modular monolith organised by business capability:
 
 ```
 src/
-  features/     events, sessions, attendees, registrations, auth, users, ai-assistant
-  admin/        AdminJS resources and React components (thin: they call features)
+  features/<name>/
+    <name>.constants.ts   named limits and values
+    <name>.types.ts       types
+    <name>.schema.ts      input validation
+    <name>.queries.ts     all database access, including row locks
+    services/             one business operation per file: rules and transactions
+    <name>.routes.ts      only where HTTP exists: parse, call a service, respond
+  admin/          AdminJS resources, action handlers and React components
+  routes/         how the public and admin routers are assembled
   infrastructure/ database, migrations, seed, object storage
-  shared/       errors, validation, middleware, logging, role policy
+  shared/         errors, validation, middleware, logging, role policy
 ```
 
-A use case is a function `(context, input)` that validates with Zod, locks, checks rules and
-writes. It knows nothing about HTTP or AdminJS. There are no repositories, service classes or
-dependency injection containers.
+A service is a function `(context, input)`. It knows nothing about HTTP or AdminJS. Queries are
+plain functions, not generic repositories; there are no service classes or injection containers.
+React components receive endpoints and limits from the server, so values are defined once.
 
 ```mermaid
 erDiagram
@@ -172,11 +192,14 @@ erDiagram
         text password_hash "argon2id"
         text role "admin, staff"
         boolean is_active
+        text github_id UK "nullable"
+        timestamptz sessions_valid_after "nullable"
     }
 ```
 
-`registrations` is unique on `(session_id, attendee_id)`. Foreign keys are `ON DELETE RESTRICT`.
-The schema is defined only by [migrations](src/infrastructure/database/migrations).
+Also: `user_sessions` (server-side sessions) and `ai_usage` (daily budget). `registrations` is
+unique on `(session_id, attendee_id)`. Foreign keys are `ON DELETE RESTRICT`. The schema is defined
+only by [migrations](src/infrastructure/database/migrations).
 
 ### Business rules
 
@@ -190,7 +213,7 @@ The schema is defined only by [migrations](src/infrastructure/database/migration
 - Only unused records can be deleted (draft event without sessions; session or attendee without
   any registration). Users are deactivated, registrations are never deleted.
 
-## Permissions
+## Permissions and sign-in
 
 | | Admin | Staff |
 |---|---|---|
@@ -202,11 +225,18 @@ The schema is defined only by [migrations](src/infrastructure/database/migration
 | Manage users and roles | yes | no (section hidden) |
 | Assistant | yes | yes |
 
-One allowlist, [policy.ts](src/shared/auth/policy.ts), decides what AdminJS shows **and** what the
-HTTP guard accepts, so a direct API call by Staff gets `403`. The session stores only the user ID;
-the user is reloaded on every request, so deactivation and demotion apply immediately.
+- One allowlist, [policy.constants.ts](src/shared/auth/policy.constants.ts), decides what AdminJS
+  shows **and** what the HTTP guard accepts, so a direct request by Staff gets `403`.
+- The session stores only the user ID; the user is reloaded on every request. A password reset or
+  deactivation also records a cut-off, so an in-flight request cannot bring an old session back.
+- Passwords use Argon2id. Login is rate limited per address, per address and account, and per
+  account. Session ID and CSRF token change at sign-in; sessions expire after 8 idle or 24 total
+  hours.
+- **GitHub sign-in is invite-only** (state and PKCE). The verified primary email must match an
+  existing active user; no account or role is ever created. The first sign-in links the GitHub ID,
+  which is trusted from then on. Changing a user's email removes the link.
 
-## Concurrency
+## Concurrency and ACID
 
 Isolation is `READ COMMITTED` with explicit row locks, always taken in the order
 **event → session → registration** so transactions cannot deadlock each other.
@@ -215,32 +245,34 @@ Isolation is `READ COMMITTED` with explicit row locks, always taken in the order
 |-----------|------------|--------------|
 | Register, cancel, reactivate, edit a session | `FOR SHARE` | `FOR UPDATE` |
 | Create a session | `FOR SHARE` | |
-| Publish, cancel, edit event dates, replace banner, delete session | `FOR UPDATE` | session lock when deleting |
+| Publish, cancel, edit event dates, replace banner, delete session | `FOR UPDATE` | when deleting |
 
-- The session lock serialises the "count seats, then insert" step.
-- Different sessions of one event still register concurrently, because `FOR SHARE` locks coexist.
-- Changing event state takes `FOR UPDATE`, which waits for and then excludes all of them.
-- The unique constraint backs up the duplicate check. Nothing is retried automatically.
+Different sessions of one event register concurrently; changing event state waits for and excludes
+them all.
+
+| Property | How it is met |
+|----------|---------------|
+| **Atomic** | Every multi-step change is one transaction; success is logged only after commit. |
+| **Consistent** | Foreign keys, unique and `CHECK` constraints, plus triggers that enforce capacity even for writes that bypass the application. |
+| **Isolated** | The row locks above. Lock, statement and idle-transaction timeouts stop one request from stalling others; deadlock or timeout becomes a retryable `503`. |
+| **Durable** | PostgreSQL's write-ahead log, managed by Neon in production. |
+
+Object storage cannot join a database transaction. A new banner is uploaded, the key is swapped
+under the event lock, and the old object is deleted after commit. After a failed commit the new
+object is removed only once the database confirms it is unused. A failed delete leaves an orphan,
+which is logged.
 
 Trade-off: a steady stream of registrations could delay an event cancellation, because Postgres
-lets new share locks join existing ones. At this scale the wait is milliseconds. A capacity
-trigger in the database would protect against writes that skip the application; it was left out
-to keep the rules in one place.
-
-### Banner replacement
-
-Upload the new object, swap the key under the event lock, then delete the old object after commit.
-If the database update fails, the new object is removed. The lock means concurrent replacements
-cannot delete each other's current file. A failed delete leaves an **orphaned object**, which is
-logged; there is no background cleanup.
+lets new share locks join existing ones. At this scale the wait is milliseconds.
 
 ## Errors and logging
 
 - Expected failures are `AppError`s with stable codes (`SESSION_FULL`, `ALREADY_REGISTERED`, …).
-  Express turns them into `400/401/403/404/409/413/429/503`; AdminJS actions show them as
-  notifications (AdminJS expects `200` for those).
-- Anything else becomes a generic `500` (or `503` for a lost database connection). Details and the
-  original cause are logged once, never sent to the client.
+  Express turns them into `400/401/403/404/409/413/429/503`: JSON for API calls, a readable page
+  for browser visits. AdminJS actions show them as notifications (AdminJS expects `200`).
+- Anything else becomes a generic `500`, or `503` for a lost database. The cause is logged once and
+  never sent to the client.
+- Unhandled rejections and exceptions are logged and end the process cleanly.
 - Pino writes JSON with a request ID (returned as `x-request-id`), method, path without query
   string, status, duration and user ID. Passwords, cookies, keys, request bodies and AI questions
   are not logged.
@@ -276,7 +308,10 @@ Free plans only: Render (app), Neon (PostgreSQL and object storage), Gemini (ass
    ```
 5. **Render:** *New → Blueprint*, select the repository ([render.yaml](render.yaml)). Enter the
    secrets it asks for, then *Manual Deploy*.
-6. Check `/health/ready`, sign in, upload a banner and ask the assistant a question.
+6. **GitHub sign-in (optional):** GitHub → Settings → Developer settings → OAuth Apps. Callback URL
+   `https://<service>.onrender.com/admin/auth/github/callback`. Put the client ID and secret in
+   Render.
+7. Check `/health/ready`, sign in, upload a banner and ask the assistant a question.
 
 For later releases: run the migration command, then deploy. The seed refuses to overwrite data;
 resetting a remote database needs both `--reset` and `ALLOW_DESTRUCTIVE_RESET=true`.
@@ -288,7 +323,7 @@ resetting a remote database needs both `--reset` and `ALLOW_DESTRUCTIVE_RESET=tr
 | Render web service | Free | €0 |
 | Neon PostgreSQL and Object Storage | Free | €0 |
 | Gemini API | Free tier | €0 |
-| GitHub repository and Actions (public) | Free | €0 |
+| GitHub repository, Actions and OAuth app (public) | Free | €0 |
 | **Total** | | **€0** |
 
 Limits change; check each dashboard.
@@ -300,11 +335,19 @@ Limits change; check each dashboard.
   Storage works by changing only the `S3_*` variables.
 - Gemini's free quota is small. When it runs out the assistant says so; everything else works.
 
+Measured locally with the full demo data: about 100 MB of memory and 26 MB of database, and every
+admin list, search and count query under 25 ms. No extra indexes were needed.
+
 ## Known limitations
 
 - CSP allows inline scripts and styles because AdminJS needs them.
-- Rate limits are in memory, which suits one instance and resets on restart.
+- `pnpm audit` reports advisories in packages that AdminJS depends on (among them `tinymce`,
+  `react-router`, `i18next`, `uuid`). Much of that code ships inside AdminJS's prebuilt browser
+  bundle, where a version override changes nothing, and I did not force major upgrades onto the
+  rest. This app uses no rich-text fields, the source of the `tinymce` and `tiptap` advisories.
 - AdminJS's parser is `formidable` 1.x, which is old; it only receives small, file-free forms here.
+- Rate limits are in memory: right for one instance, reset on restart. The per-account login limit
+  means someone can deliberately lock an account out for 15 minutes.
 - Logout is a `GET` link in AdminJS, protected by the `Sec-Fetch-Site` header rather than a token.
 - The inline editor saves each session row separately from the event form, and does not delete
   sessions (use the session page).
@@ -314,15 +357,27 @@ Limits change; check each dashboard.
 
 ## Deliberately skipped
 
-Public registration site, payments, email, waitlists, multi-tenancy, OAuth, password self-service,
+Public registration site, payments, email, waitlists, multi-tenancy, password self-service,
 Prometheus metrics, Redis, queues and analytics. None is needed to show the rules, roles and
 concurrency this assignment is about.
 
 ## With more time
 
-- Browser tests for the custom components, which are currently checked by hand.
-- A database trigger as a second guard on capacity.
-- OAuth sign-in for pre-invited users only, mapped to an existing role.
 - An audit log of who changed what.
 - A scheduled sweep for orphaned banner objects.
 - Replace or upgrade the AdminJS upload parser, and tighten CSP with nonces.
+- Self-service password change and a way to see and revoke active sessions.
+
+## Assignment checklist
+
+| Requirement | Where it stands |
+|-------------|-----------------|
+| Related models, FK, many-to-many, image field | Done |
+| Real business logic, with tests | Done |
+| Large seed data with reset command | Done |
+| Hashed passwords, secure sessions, two roles that gate the UI | Done |
+| Third-party OAuth (bonus) | GitHub, invite-only; tested with a fake provider |
+| CSRF, input validation, upload limits, no secrets committed | Done |
+| Customised lists, filters, search, inline editing, custom actions | Done |
+| AI support chat grounded in form definitions (bonus) | Built; tested with a fake provider |
+| Managed database and object storage, live HTTPS URL, public repository | **Pending deployment** |

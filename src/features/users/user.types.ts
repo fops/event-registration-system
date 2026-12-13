@@ -1,8 +1,6 @@
 import type { z } from 'zod';
 import type { Role } from '../../shared/auth/policy.types.js';
-import type { createUserInput, updateUserInput } from './user.schema.js';
-
-export type CreateUserInput = z.output<typeof createUserInput>;
+import type { updateUserInput } from './user.schema.js';
 
 export type UpdateUserInput = z.output<typeof updateUserInput>;
 
