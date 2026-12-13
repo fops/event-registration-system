@@ -20,6 +20,8 @@ export function createDatabase(options: {
 
   return knex({
     client: 'pg',
+    // By default Knex copies the bound values (names, emails, hashes) into error messages.
+    compileSqlOnError: false,
     connection: connection as Knex.StaticConnectionConfig,
     // min 0 lets a serverless database (Neon) suspend when the app is idle.
     pool: {

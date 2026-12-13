@@ -13,4 +13,7 @@ export const REDACTED_PATHS = [
   'req.headers.authorization',
   'req.headers.cookie',
   'res.headers["set-cookie"]',
+  // PostgreSQL quotes row values in these, e.g. "Key (email)=(...) already exists".
+  'err.detail',
+  'err.where',
 ];
