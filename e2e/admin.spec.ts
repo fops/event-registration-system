@@ -183,10 +183,11 @@ test('shows staff a visibly restricted admin', async ({ asStaff: page }) => {
 
 test('explains that the assistant is not configured', async ({ asAdmin: page }) => {
   await openRecord(page, 'events', 'Live Conference', 'edit');
-  await page.getByRole('button', { name: 'Help with this form' }).click();
+  await page.getByRole('button', { name: 'Ask the AI assistant' }).click();
   await page.getByPlaceholder('What does capacity mean?').fill('What is a banner?');
-  await page.getByRole('button', { name: 'Ask' }).click();
+  await page.getByRole('button', { name: 'Ask', exact: true }).click();
   await expect(page.getByText('The assistant is not configured.')).toBeVisible();
+  await page.screenshot({ path: 'test-results/assistant.png' });
 });
 
 test('signs out from the menu', async ({ asAdmin: page }) => {

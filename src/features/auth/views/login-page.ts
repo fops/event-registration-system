@@ -10,13 +10,15 @@ const STYLES = `
   button { background: #3040d0; color: #fff; }
   .provider { display: block; text-align: center; background: #24292f; color: #fff; text-decoration: none; }
   p[role=alert] { color: #b00020; }
+  .hint { color: #5b6673; font-size: .85rem; text-align: center; }
 `;
 
 export function loginPage(options: LoginPageOptions): string {
   const alert = options.error ? `<p role="alert">${escapeHtml(options.error)}</p>` : '';
 
   const github = options.githubPath
-    ? `<a class="provider" href="${escapeHtml(options.githubPath)}">Sign in with GitHub</a>`
+    ? `<a class="provider" href="${escapeHtml(options.githubPath)}">Sign in with GitHub</a>
+  <p class="hint">Works for invited accounts: an administrator adds your GitHub email under Users.</p>`
     : '';
 
   return `<!DOCTYPE html>
