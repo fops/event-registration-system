@@ -10,13 +10,18 @@ import { type SessionRow, updateSessionInput } from './session.schema.js';
 export async function updateSession(
   { db, log }: Context,
   sessionId: string,
-  input: unknown,
+  input: { event_id?: unknown; [field: string]: unknown },
 ): Promise<SessionRow> {
   const id = parse(uuid, sessionId);
   const values = parse(updateSessionInput, input);
 
   return db.transaction(async (trx) => {
     const { event } = await lockSession(trx, id);
+    const requestedEvent = input.event_id;
+    if (requestedEvent && requestedEvent !== event.id) {
+      const message = 'A session cannot be moved to another event.';
+      throw new AppError('VALIDATION_ERROR', message, { fields: { event_id: message } });
+    }
     assertEditable(event);
     assertWithinEvent(values, event);
 

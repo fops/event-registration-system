@@ -1,0 +1,187 @@
+import { Box, Button, Input, Label, Text } from '@adminjs/design-system';
+import { ApiClient, type BasePropertyProps, useCurrentAdmin, useNotice } from 'adminjs';
+import React, { useCallback, useEffect, useState } from 'react';
+
+const api = new ApiClient();
+
+type Session = {
+  id?: string;
+  title: string;
+  starts_at: string;
+  ends_at: string;
+  capacity: string;
+  confirmed: number;
+};
+type Row = Session & { key: string; errors: Record<string, { message: string }> };
+
+const COLUMNS = [
+  { name: 'title', label: 'Title', type: 'text', width: '2fr' },
+  { name: 'starts_at', label: 'Starts', type: 'datetime-local', width: '1.5fr' },
+  { name: 'ends_at', label: 'Ends', type: 'datetime-local', width: '1.5fr' },
+  { name: 'capacity', label: 'Capacity', type: 'number', width: '0.7fr' },
+] as const;
+const GRID = `${COLUMNS.map((column) => column.width).join(' ')} 0.6fr 0.8fr`;
+
+// <input type="datetime-local"> works in local time; the server stores UTC.
+const toLocalInput = (iso: string) => {
+  const date = new Date(iso);
+  return new Date(date.getTime() - date.getTimezoneOffset() * 60_000).toISOString().slice(0, 16);
+};
+const toIso = (local: string) => (local ? new Date(local).toISOString() : '');
+
+const toRow = (session: Record<string, unknown>): Row => ({
+  key: String(session.id),
+  id: String(session.id),
+  title: String(session.title),
+  starts_at: toLocalInput(String(session.starts_at)),
+  ends_at: toLocalInput(String(session.ends_at)),
+  capacity: String(session.capacity),
+  confirmed: Number(session.confirmed),
+  errors: {},
+});
+
+/** Inline create and edit of an event's sessions. Each row is validated and saved on its own. */
+export default function SessionsEditor({ record, where }: BasePropertyProps) {
+  const [rows, setRows] = useState<Row[]>([]);
+  const [saving, setSaving] = useState<string | null>(null);
+  const [currentAdmin] = useCurrentAdmin();
+  const notify = useNotice();
+  const eventId = record?.id;
+
+  const load = useCallback(async () => {
+    if (!eventId) return;
+    const { data } = await api.recordAction({
+      resourceId: 'events',
+      recordId: eventId,
+      actionName: 'sessions',
+    });
+    const sessions = (data as unknown as { sessions: Record<string, unknown>[] }).sessions;
+    setRows((current) => [...sessions.map(toRow), ...current.filter((row) => !row.id)]);
+  }, [eventId]);
+
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  if (!eventId) return <Text mb="xl">Save the event first, then add its sessions here.</Text>;
+
+  const editable =
+    where === 'edit' && currentAdmin?.role === 'admin' && record.params.status !== 'cancelled';
+
+  const change = (key: string, name: string, value: string) =>
+    setRows((current) => current.map((row) => (row.key === key ? { ...row, [name]: value } : row)));
+
+  const addRow = () =>
+    setRows((current) => [
+      ...current,
+      {
+        key: `new-${Date.now()}`,
+        title: '',
+        starts_at: toLocalInput(record.params.starts_at),
+        ends_at: toLocalInput(record.params.ends_at),
+        capacity: '50',
+        confirmed: 0,
+        errors: {},
+      },
+    ]);
+
+  const save = async (row: Row) => {
+    setSaving(row.key);
+    const data = {
+      title: row.title,
+      starts_at: toIso(row.starts_at),
+      ends_at: toIso(row.ends_at),
+      capacity: row.capacity,
+      // Not editable inline, so resend what is there.
+      ...(row.id ? {} : { event_id: eventId }),
+    };
+    try {
+      const response = row.id
+        ? await api.recordAction({
+            resourceId: 'sessions',
+            recordId: row.id,
+            actionName: 'edit',
+            method: 'post',
+            data,
+          })
+        : await api.resourceAction({
+            resourceId: 'sessions',
+            actionName: 'new',
+            method: 'post',
+            data,
+          });
+      const { notice, record: saved } = response.data;
+      if (notice?.type === 'error') {
+        notify(notice);
+        const errors = saved?.errors ?? {};
+        setRows((current) => current.map((r) => (r.key === row.key ? { ...r, errors } : r)));
+      } else {
+        notify({ message: 'Session saved', type: 'success' });
+        setRows((current) => current.filter((r) => r.key !== row.key || r.id));
+        await load();
+      }
+    } catch {
+      notify({ message: 'The session could not be saved.', type: 'error' });
+    } finally {
+      setSaving(null);
+    }
+  };
+
+  const grid = { display: 'grid', gridTemplateColumns: GRID, gap: 8, alignItems: 'start' };
+
+  return (
+    <Box mb="xl">
+      <Label>Sessions ({rows.filter((row) => row.id).length})</Label>
+      <Box style={grid}>
+        {COLUMNS.map((column) => (
+          <Text key={column.name} fontWeight="bold">
+            {column.label}
+          </Text>
+        ))}
+        <Text fontWeight="bold">Booked</Text>
+        <span />
+      </Box>
+      {rows.map((row) => (
+        <Box key={row.key} mt="default" style={grid}>
+          {COLUMNS.map((column) => (
+            <Box key={column.name}>
+              <Input
+                type={column.type}
+                aria-label={column.label}
+                value={row[column.name]}
+                disabled={!editable}
+                style={{ width: '100%' }}
+                onChange={(event: React.ChangeEvent<HTMLInputElement>) =>
+                  change(row.key, column.name, event.target.value)
+                }
+              />
+              <Text color="error" fontSize="sm">
+                {row.errors[column.name]?.message}
+              </Text>
+            </Box>
+          ))}
+          <Text>{row.confirmed}</Text>
+          {editable ? (
+            <Button
+              type="button"
+              size="sm"
+              variant="outlined"
+              disabled={saving === row.key}
+              onClick={() => save(row)}
+            >
+              {row.id ? 'Save' : 'Create'}
+            </Button>
+          ) : (
+            <span />
+          )}
+        </Box>
+      ))}
+      {rows.length === 0 && <Text mt="default">No sessions yet.</Text>}
+      {editable && (
+        <Button type="button" mt="default" variant="light" onClick={addRow}>
+          Add session
+        </Button>
+      )}
+    </Box>
+  );
+}
