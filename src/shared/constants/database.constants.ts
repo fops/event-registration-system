@@ -29,3 +29,13 @@ export const RETRYABLE_SQL_STATES: ReadonlySet<string> = new Set([
 
 /** Class 22 is "data exception": the value itself cannot be stored. */
 export const DATA_EXCEPTION_CLASS = '22';
+
+export const TABLES = {
+  users: 'users',
+  events: 'events',
+  sessions: 'sessions',
+  attendees: 'attendees',
+  registrations: 'registrations',
+  userSessions: 'user_sessions',
+  aiUsage: 'ai_usage',
+} as const;

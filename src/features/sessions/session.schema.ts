@@ -1,30 +1,17 @@
 import { z } from 'zod';
 import { dateTime, optionalText, requiredText, timeRange } from '../../shared/validation/parse.js';
-
-export const MAX_CAPACITY = 100_000;
-
-export type SessionRow = {
-  id: string;
-  event_id: string;
-  title: string;
-  description: string;
-  starts_at: Date;
-  ends_at: Date;
-  capacity: number;
-  created_at: Date;
-  updated_at: Date;
-};
+import { SESSION_LIMITS } from './session.constants.js';
 
 const fields = {
-  title: requiredText(200),
-  description: optionalText(5000),
+  title: requiredText(SESSION_LIMITS.titleLength),
+  description: optionalText(SESSION_LIMITS.descriptionLength),
   starts_at: dateTime,
   ends_at: dateTime,
   capacity: z.coerce
     .number('must be a number')
     .int('must be a whole number')
     .positive('must be greater than zero')
-    .max(MAX_CAPACITY),
+    .max(SESSION_LIMITS.maxCapacity),
 };
 
 export const createSessionInput = z

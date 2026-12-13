@@ -1,6 +1,7 @@
 import { Box, Button, Input, Label, Text } from '@adminjs/design-system';
 import { ApiClient, type BasePropertyProps, useCurrentAdmin, useNotice } from 'adminjs';
 import React, { useCallback, useEffect, useState } from 'react';
+import type { SessionsEditorProps } from '../admin.types.js';
 
 const api = new ApiClient();
 
@@ -41,7 +42,10 @@ const toRow = (session: Record<string, unknown>): Row => ({
 });
 
 /** Inline create and edit of an event's sessions. Each row is validated and saved on its own. */
-export default function SessionsEditor({ record, where }: BasePropertyProps) {
+export default function SessionsEditor({ property, record, where }: BasePropertyProps) {
+  const custom = property.custom as unknown as SessionsEditorProps;
+  const { editorRole, defaultCapacity, eventResource, sessionResource } = custom;
+  const { listAction, createAction, editAction } = custom;
   const [rows, setRows] = useState<Row[]>([]);
   const [saving, setSaving] = useState<string | null>(null);
   const [currentAdmin] = useCurrentAdmin();
@@ -51,13 +55,13 @@ export default function SessionsEditor({ record, where }: BasePropertyProps) {
   const load = useCallback(async () => {
     if (!eventId) return;
     const { data } = await api.recordAction({
-      resourceId: 'events',
+      resourceId: eventResource,
       recordId: eventId,
-      actionName: 'sessions',
+      actionName: listAction,
     });
     const sessions = (data as unknown as { sessions: Record<string, unknown>[] }).sessions;
     setRows((current) => [...sessions.map(toRow), ...current.filter((row) => !row.id)]);
-  }, [eventId]);
+  }, [eventId, eventResource, listAction]);
 
   useEffect(() => {
     load().catch(() => {
@@ -68,7 +72,7 @@ export default function SessionsEditor({ record, where }: BasePropertyProps) {
   if (!eventId) return <Text mb="xl">Save the event first, then add its sessions here.</Text>;
 
   const editable =
-    where === 'edit' && currentAdmin?.role === 'admin' && record.params.status !== 'cancelled';
+    where === 'edit' && currentAdmin?.role === editorRole && record.params.status !== 'cancelled';
 
   const change = (key: string, name: string, value: string) =>
     setRows((current) => current.map((row) => (row.key === key ? { ...row, [name]: value } : row)));
@@ -81,7 +85,7 @@ export default function SessionsEditor({ record, where }: BasePropertyProps) {
         title: '',
         starts_at: toLocalInput(record.params.starts_at),
         ends_at: toLocalInput(record.params.ends_at),
-        capacity: '50',
+        capacity: String(defaultCapacity),
         confirmed: 0,
         errors: {},
       },
@@ -100,15 +104,15 @@ export default function SessionsEditor({ record, where }: BasePropertyProps) {
     try {
       const response = row.id
         ? await api.recordAction({
-            resourceId: 'sessions',
+            resourceId: sessionResource,
             recordId: row.id,
-            actionName: 'edit',
+            actionName: editAction,
             method: 'post',
             data,
           })
         : await api.resourceAction({
-            resourceId: 'sessions',
-            actionName: 'new',
+            resourceId: sessionResource,
+            actionName: createAction,
             method: 'post',
             data,
           });

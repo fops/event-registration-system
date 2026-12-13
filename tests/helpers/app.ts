@@ -3,11 +3,11 @@ import type { Express } from 'express';
 import request from 'supertest';
 import { createApp } from '../../src/app.js';
 import { loadConfig } from '../../src/config/env.js';
-import type { AiClient } from '../../src/features/ai-assistant/ai-client.js';
-import { hashPassword } from '../../src/features/auth/password.js';
+import type { AiClient } from '../../src/features/ai-assistant/ai.types.js';
+import { hashPassword } from '../../src/features/auth/services/password.js';
 import type { Database } from '../../src/infrastructure/database/connection.js';
-import type { ObjectStorage } from '../../src/infrastructure/storage/storage.js';
-import type { Role } from '../../src/shared/auth/policy.js';
+import type { ObjectStorage } from '../../src/infrastructure/storage/storage.types.js';
+import type { Role } from '../../src/shared/auth/policy.types.js';
 import { silentLog, TEST_DATABASE_URL } from './database.js';
 
 export const PASSWORD = 'a-long-test-password';

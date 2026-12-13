@@ -1,56 +1,59 @@
 import type { ResourceOptions } from 'adminjs';
-import { deleteAttendee } from '../../features/attendees/delete-attendee.js';
-import { createAttendee, updateAttendee } from '../../features/attendees/save-attendee.js';
-import { registerAttendee } from '../../features/registrations/register-attendee.js';
+import { createAttendee } from '../../features/attendees/services/create-attendee.js';
+import { deleteAttendee } from '../../features/attendees/services/delete-attendee.js';
+import { updateAttendee } from '../../features/attendees/services/update-attendee.js';
+import { registerAttendee } from '../../features/registrations/services/register-attendee.js';
+import { ACTION, RESOURCE } from '../../shared/auth/policy.constants.js';
+import { NAVIGATION } from '../admin.constants.js';
+import type { RegisterProps, ResourceDependencies } from '../admin.types.js';
 import {
   allowed,
   assistantProperty,
   baseActions,
   describedProperties,
-  type ResourceDependencies,
+  registrationsProperty,
 } from './shared.js';
+import { ATTENDEE_VIEWS } from './views.constants.js';
 
 export function attendeeOptions({ helpers, components }: ResourceDependencies): ResourceOptions {
   const { record, create, remove } = helpers;
+  const resource = RESOURCE.attendees;
+  const register: RegisterProps = { select: 'sessions', field: 'session_id' };
 
   return {
-    navigation: { name: 'People', icon: 'Users' },
+    ...ATTENDEE_VIEWS,
+    navigation: NAVIGATION.people,
     sort: { sortBy: 'full_name', direction: 'asc' },
-    listProperties: ['full_name', 'email', 'created_at'],
-    filterProperties: ['full_name', 'email'],
-    showProperties: ['first_name', 'last_name', 'email', 'history', 'assistant', 'created_at'],
-    editProperties: ['assistant', 'first_name', 'last_name', 'email'],
-    properties: describedProperties('attendees', {
+    properties: describedProperties(resource, {
       full_name: { isTitle: true },
-      history: {
-        type: 'string',
-        components: { show: components.RelatedRegistrations },
-        custom: { filterBy: 'attendee_id', title: 'Registration history' },
-      },
-      assistant: assistantProperty(components, 'attendees'),
+      history: registrationsProperty(components, {
+        title: 'Registration history',
+        filterBy: 'attendee_id',
+      }),
+      assistant: assistantProperty(components, resource),
     }),
     actions: {
-      ...baseActions('attendees'),
+      ...baseActions(resource),
       new: {
-        isAccessible: allowed('attendees', 'new'),
+        isAccessible: allowed(resource, ACTION.new),
         handler: create((ctx, input) => createAttendee(ctx, input)),
       },
       edit: {
-        isAccessible: allowed('attendees', 'edit'),
+        isAccessible: allowed(resource, ACTION.edit),
         handler: record((ctx, id, input) => updateAttendee(ctx, id, input), 'Saved', {
           isForm: true,
         }),
       },
       delete: {
-        isAccessible: allowed('attendees', 'delete'),
+        isAccessible: allowed(resource, ACTION.delete),
         handler: remove((ctx, id) => deleteAttendee(ctx, id)),
       },
-      register: {
+      [ACTION.register]: {
         actionType: 'record',
         icon: 'UserPlus',
         component: components.RegisterAction,
-        custom: { select: 'sessions', field: 'session_id' },
-        isAccessible: allowed('attendees', 'register'),
+        custom: register,
+        isAccessible: allowed(resource, ACTION.register),
         handler: record(
           (ctx, id, input) => registerAttendee(ctx, { ...input, attendee_id: id }),
           'Registered',

@@ -2,9 +2,9 @@ import { randomUUID } from 'node:crypto';
 import type { Express } from 'express';
 import { pino } from 'pino';
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
-import { uploadBanner } from '../../src/features/events/banner/upload-banner.js';
-import { registerAttendee } from '../../src/features/registrations/register-attendee.js';
-import { createSession } from '../../src/features/sessions/create-session.js';
+import { uploadBanner } from '../../src/features/events/banner/services/upload-banner.js';
+import { registerAttendee } from '../../src/features/registrations/services/register-attendee.js';
+import { createSession } from '../../src/features/sessions/services/create-session.js';
 import { createDatabase } from '../../src/infrastructure/database/connection.js';
 import { toAppError } from '../../src/shared/errors/postgres.js';
 import {

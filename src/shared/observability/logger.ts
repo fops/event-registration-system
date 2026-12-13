@@ -1,17 +1,7 @@
 import { type Logger, pino } from 'pino';
+import { REDACTED_PATHS } from './observability.constants.js';
 
 export type { Logger };
-
-const REDACTED_PATHS = [
-  'password',
-  '*.password',
-  '*.password_hash',
-  '*.apiKey',
-  '*.secretAccessKey',
-  'req.headers.authorization',
-  'req.headers.cookie',
-  'res.headers["set-cookie"]',
-];
 
 export function createLogger(options: { level: string; pretty: boolean }): Logger {
   return pino({

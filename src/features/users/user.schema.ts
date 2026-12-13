@@ -1,18 +1,21 @@
 import { z } from 'zod';
-import { ROLES } from '../../shared/auth/policy.js';
+import { ROLES } from '../../shared/auth/policy.constants.js';
 import { email } from '../../shared/validation/parse.js';
-import { MIN_PASSWORD_LENGTH } from '../auth/password.js';
+import { PASSWORD_LIMITS } from './user.constants.js';
 
 export const password = z
   .string()
-  .min(MIN_PASSWORD_LENGTH, `must be at least ${MIN_PASSWORD_LENGTH} characters`)
-  .max(200);
+  .min(PASSWORD_LIMITS.minLength, `must be at least ${PASSWORD_LIMITS.minLength} characters`)
+  .max(PASSWORD_LIMITS.maxLength);
 
 export const createUserInput = z.object({ email, password, role: z.enum(ROLES) });
 
-export const updateUserInput = z.object({
-  email,
-  role: z.enum(ROLES),
-  // AdminJS submits form booleans as strings.
-  is_active: z.union([z.boolean(), z.enum(['true', 'false']).transform((v) => v === 'true')]),
-});
+/** AdminJS submits form booleans as strings. */
+const formBoolean = z.union([
+  z.boolean(),
+  z.enum(['true', 'false']).transform((value) => value === 'true'),
+]);
+
+export const updateUserInput = z.object({ email, role: z.enum(ROLES), is_active: formBoolean });
+
+export const resetPasswordInput = z.object({ password });

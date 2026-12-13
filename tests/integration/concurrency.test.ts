@@ -1,10 +1,10 @@
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
-import { cancelEvent } from '../../src/features/events/cancel-event.js';
-import { updateEvent } from '../../src/features/events/update-event.js';
-import { cancelRegistration } from '../../src/features/registrations/cancel-registration.js';
-import { registerAttendee } from '../../src/features/registrations/register-attendee.js';
-import { createSession } from '../../src/features/sessions/create-session.js';
-import { updateSession } from '../../src/features/sessions/update-session.js';
+import { cancelEvent } from '../../src/features/events/services/cancel-event.js';
+import { updateEvent } from '../../src/features/events/services/update-event.js';
+import { cancelRegistration } from '../../src/features/registrations/services/cancel-registration.js';
+import { registerAttendee } from '../../src/features/registrations/services/register-attendee.js';
+import { createSession } from '../../src/features/sessions/services/create-session.js';
+import { updateSession } from '../../src/features/sessions/services/update-session.js';
 import { testContext, truncateAll } from '../helpers/database.js';
 import {
   confirmedCount,

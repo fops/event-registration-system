@@ -1,6 +1,6 @@
 import { pino } from 'pino';
 import { createDatabase, type Database } from '../../src/infrastructure/database/connection.js';
-import type { Context } from '../../src/shared/context.js';
+import type { Context } from '../../src/shared/types/context.types.js';
 
 export const TEST_DATABASE_URL =
   process.env.TEST_DATABASE_URL ?? 'postgres://app:app@localhost:54320/events_test';

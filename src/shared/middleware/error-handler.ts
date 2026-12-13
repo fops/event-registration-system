@@ -1,4 +1,5 @@
-import type { ErrorRequestHandler } from 'express';
+import type { ErrorRequestHandler, Request } from 'express';
+import { HTTP_STATUS } from '../constants/http.constants.js';
 import { AppError } from '../errors/app-error.js';
 import { toAppError } from '../errors/postgres.js';
 import type { Logger } from '../observability/logger.js';
@@ -9,26 +10,47 @@ const BODY_PARSER_ERRORS: Record<string, AppError> = {
   'entity.parse.failed': new AppError('VALIDATION_ERROR', 'The request body is malformed.'),
 };
 
+const CSRF_ERROR_CODE = 'EBADCSRFTOKEN';
+
+function normalise(error: { code?: string; type?: string }): AppError {
+  if (error?.code === CSRF_ERROR_CODE) {
+    const message = 'Your security token is invalid. Reload the page and retry.';
+
+    return new AppError('FORBIDDEN', message);
+  }
+
+  return BODY_PARSER_ERRORS[error?.type ?? ''] ?? toAppError(error);
+}
+
+/** A person navigating gets a page; the AdminJS frontend and scripts get JSON. */
+function isNavigation(req: Request): boolean {
+  return req.method === 'GET' && req.accepts(['json', 'html']) === 'html';
+}
+
 /** The one place where errors become HTTP responses; unexpected ones are logged here once. */
 export function errorHandler(logger: Logger): ErrorRequestHandler {
   return (error, req, res, next) => {
-    if (res.headersSent) return next(error);
-
-    const isCsrfFailure = error?.code === 'EBADCSRFTOKEN';
-    const appError = isCsrfFailure
-      ? new AppError('FORBIDDEN', 'Your security token is invalid. Reload the page and retry.')
-      : (BODY_PARSER_ERRORS[error?.type] ?? toAppError(error));
-    if (appError.status >= 500) {
-      (res.locals.log ?? req.log ?? logger).error({ err: error }, 'request failed');
-    }
-
-    // A person navigating gets a page; the AdminJS frontend and scripts get JSON.
-    const isNavigation = req.method === 'GET' && req.accepts(['json', 'html']) === 'html';
-    if (isNavigation) {
-      res.status(appError.status).send(errorPage(appError.message));
+    if (res.headersSent) {
+      next(error);
       return;
     }
-    res.status(appError.status).json({
+
+    const appError = normalise(error);
+
+    if (appError.status >= HTTP_STATUS.INTERNAL_SERVER_ERROR) {
+      const log = res.locals.log ?? req.log ?? logger;
+
+      log.error({ err: error }, 'request failed');
+    }
+
+    res.status(appError.status);
+
+    if (isNavigation(req)) {
+      res.send(errorPage(appError.message));
+      return;
+    }
+
+    res.json({
       error: { code: appError.code, message: appError.message, requestId: req.id },
     });
   };

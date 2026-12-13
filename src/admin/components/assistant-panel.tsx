@@ -2,9 +2,11 @@ import { Box, Button, Input, Label, Text } from '@adminjs/design-system';
 import type { BasePropertyProps } from 'adminjs';
 import axios from 'axios';
 import React, { type FormEvent, useState } from 'react';
+import type { AssistantProps } from '../admin.types.js';
 
 /** "What does this field mean?" The answer is rendered as plain text, never as HTML. */
 export default function AssistantPanel({ property }: BasePropertyProps) {
+  const { resource, endpoint, maxLength } = property.custom as unknown as AssistantProps;
   const [open, setOpen] = useState(false);
   const [question, setQuestion] = useState('');
   const [answer, setAnswer] = useState('');
@@ -12,15 +14,20 @@ export default function AssistantPanel({ property }: BasePropertyProps) {
 
   const ask = async (event?: FormEvent) => {
     event?.preventDefault();
-    if (!question.trim() || busy) return;
+
+    if (!question.trim() || busy) {
+      return;
+    }
+
     setBusy(true);
     setAnswer('');
+
     try {
-      const resource = property.custom?.resource;
-      const { data } = await axios.post('/admin/api/assistant', { resource, question });
+      const { data } = await axios.post(endpoint, { resource, question });
       setAnswer(data.answer);
     } catch (error) {
       const failure = error as { response?: { data?: { error?: { message?: string } } } };
+
       setAnswer(failure.response?.data?.error?.message ?? 'The assistant is unavailable.');
     } finally {
       setBusy(false);
@@ -43,7 +50,7 @@ export default function AssistantPanel({ property }: BasePropertyProps) {
       <Box flex style={{ gap: 8 }}>
         <Input
           value={question}
-          maxLength={500}
+          maxLength={maxLength}
           style={{ flex: 1 }}
           placeholder="What does capacity mean?"
           onChange={(event: React.ChangeEvent<HTMLInputElement>) => setQuestion(event.target.value)}

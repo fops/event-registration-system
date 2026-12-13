@@ -7,6 +7,7 @@ const directory = path.join(path.dirname(fileURLToPath(import.meta.url)), 'compo
 export function createComponents() {
   const loader = new ComponentLoader();
   const add = (name: string, file: string) => loader.add(name, path.join(directory, file));
+
   return {
     loader,
     Dashboard: add('Dashboard', 'dashboard'),

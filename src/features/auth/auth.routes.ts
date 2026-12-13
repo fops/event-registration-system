@@ -1,37 +1,54 @@
 import express, { type Request, type Response, Router } from 'express';
 import { ipKeyGenerator, rateLimit } from 'express-rate-limit';
 import type { Database } from '../../infrastructure/database/connection.js';
+import { HTTP_STATUS } from '../../shared/constants/http.constants.js';
 import { AppError } from '../../shared/errors/app-error.js';
-import { CSRF_COOKIE, csrfProtection, csrfToken } from '../../shared/middleware/csrf.js';
-import { SESSION_COOKIE } from '../../shared/middleware/session.js';
-import type { KnexSessionStore } from '../../shared/middleware/session-store.js';
-import { loginPage } from './login-page.js';
-import { verifyCredentials } from './verify-credentials.js';
+import {
+  AUTH_ROUTES,
+  CSRF_COOKIE,
+  LOGIN_BODY_LIMIT,
+  LOGIN_MESSAGES,
+  LOGIN_RATE_LIMIT,
+  SESSION_COOKIE,
+} from './auth.constants.js';
+import { deleteExpiredSessions } from './auth.queries.js';
+import { csrfProtection, csrfToken } from './middleware/csrf.js';
+import { endSession, startSession } from './services/start-session.js';
+import { verifyCredentials } from './services/verify-credentials.js';
+import { loginPage } from './views/login-page.js';
 
-const WINDOW_MS = 15 * 60_000;
+function addressKey(req: Request): string {
+  return ipKeyGenerator(req.ip ?? '');
+}
 
-const promisify = (run: (done: (error: unknown) => void) => void) =>
-  new Promise<void>((resolve, reject) => {
-    run((error) => (error ? reject(error) : resolve()));
-  });
+function accountKey(req: Request): string {
+  return String(req.body?.email).trim().toLowerCase();
+}
 
-export function authRoutes(options: {
-  db: Database;
-  store: KnexSessionStore;
-  basePath: string;
-}): Router {
-  const { db, store, basePath } = options;
-  const loginPath = `${basePath}/login`;
+function assertSameSite(req: Request): void {
+  const site = req.headers['sec-fetch-site'];
+  const isForeign = site && site !== 'same-origin' && site !== 'none';
+
+  if (isForeign) {
+    throw new AppError('FORBIDDEN', 'Cross-site sign-out was blocked.');
+  }
+}
+
+export function authRoutes(options: { db: Database; basePath: string }): Router {
+  const { db, basePath } = options;
+  const loginPath = `${basePath}${AUTH_ROUTES.login}`;
   const router = Router();
 
   const render = (req: Request, res: Response, status: number, error?: string) => {
-    res.status(status).send(loginPage({ action: loginPath, csrfToken: csrfToken(req), error }));
+    const page = loginPage({ action: loginPath, csrfToken: csrfToken(req), error });
+
+    res.status(status).send(page);
   };
 
   // In memory: enough for the single instance this app runs as.
   const limiter = (limit: number, key: (req: Request) => string) =>
     rateLimit({
-      windowMs: WINDOW_MS,
+      windowMs: LOGIN_RATE_LIMIT.windowMs,
       limit,
       keyGenerator: key,
       skipSuccessfulRequests: true,
@@ -39,47 +56,46 @@ export function authRoutes(options: {
       legacyHeaders: false,
       handler: (req, res) => {
         req.log.warn('login rate limit reached');
-        render(req, res, 429, 'Too many attempts. Try again in a few minutes.');
+        render(req, res, HTTP_STATUS.TOO_MANY_REQUESTS, LOGIN_MESSAGES.rateLimited);
       },
     });
-  const address = (req: Request) => ipKeyGenerator(req.ip ?? '');
-  const account = (req: Request) => String(req.body?.email).trim().toLowerCase();
 
-  router.get('/login', (req, res) => {
-    render(req, res, 200);
+  router.get(AUTH_ROUTES.login, (req, res) => {
+    render(req, res, HTTP_STATUS.OK);
   });
 
   router.post(
-    '/login',
-    express.urlencoded({ extended: false, limit: '4kb' }),
-    limiter(30, address),
-    limiter(10, (req) => `${address(req)}:${account(req)}`),
-    // Guesses spread over many addresses still count against the account.
-    limiter(50, account),
+    AUTH_ROUTES.login,
+    express.urlencoded({ extended: false, limit: LOGIN_BODY_LIMIT }),
+    limiter(LOGIN_RATE_LIMIT.perAddress, addressKey),
+    limiter(
+      LOGIN_RATE_LIMIT.perAddressAndAccount,
+      (req) => `${addressKey(req)}:${accountKey(req)}`,
+    ),
+    limiter(LOGIN_RATE_LIMIT.perAccount, accountKey),
     csrfProtection,
     async (req, res) => {
       const user = await verifyCredentials({ db, log: req.log }, req.body);
-      if (!user) return render(req, res, 401, 'Invalid email or password.');
 
-      // A fresh session ID defeats session fixation.
-      await promisify((done) => req.session.regenerate(done));
-      req.session.userId = user.id;
-      req.session.loginAt = Date.now();
-      csrfToken(req, true);
-      await promisify((done) => req.session.save(done));
-      await store.removeExpired();
+      if (!user) {
+        render(req, res, HTTP_STATUS.UNAUTHORIZED, LOGIN_MESSAGES.invalid);
+        return;
+      }
+
+      await startSession(req, user.id);
+      await deleteExpiredSessions(db);
+
       req.log.info({ userId: user.id }, 'signed in');
-      res.redirect(303, basePath);
+      res.redirect(HTTP_STATUS.SEE_OTHER, basePath);
     },
   );
 
   // AdminJS renders logout as a plain link, so this GET is protected by fetch metadata instead.
-  router.get('/logout', async (req, res) => {
-    const site = req.headers['sec-fetch-site'];
-    if (site && site !== 'same-origin' && site !== 'none') {
-      throw new AppError('FORBIDDEN', 'Cross-site sign-out was blocked.');
-    }
-    await promisify((done) => req.session.destroy(done));
+  router.get(AUTH_ROUTES.logout, async (req, res) => {
+    assertSameSite(req);
+
+    await endSession(req);
+
     res.clearCookie(SESSION_COOKIE);
     res.clearCookie(CSRF_COOKIE);
     res.redirect(loginPath);

@@ -1,25 +1,34 @@
 import { Box, H2, Link, Text } from '@adminjs/design-system';
-import { useCurrentAdmin } from 'adminjs';
-import React from 'react';
+import { ApiClient, useNotice } from 'adminjs';
+import React, { useEffect, useState } from 'react';
+import type { DashboardData } from '../admin.types.js';
 
+const api = new ApiClient();
+
+/** Content comes from the server, so it follows the same role policy as everything else. */
 export default function Dashboard() {
-  const [currentAdmin] = useCurrentAdmin();
-  const isAdmin = currentAdmin?.role === 'admin';
+  const [dashboard, setDashboard] = useState<DashboardData | null>(null);
+  const notify = useNotice();
+
+  useEffect(() => {
+    void api
+      .getDashboard()
+      .then(({ data }) => setDashboard(data as DashboardData))
+      .catch(() => {
+        notify({ message: 'The dashboard could not be loaded.', type: 'error' });
+      });
+  }, [notify]);
+
   return (
     <Box variant="white" m="xl">
       <H2>Event Registration</H2>
-      <Text mb="lg">
-        Signed in as {currentAdmin?.email} ({isAdmin ? 'Admin' : 'Staff'}).{' '}
-        {isAdmin
-          ? 'You can manage events, sessions, attendees, registrations and users.'
-          : 'You can manage attendees and registrations. Events and sessions are read-only.'}
-      </Text>
+      <Text mb="lg">{dashboard?.message}</Text>
       <Box flex style={{ gap: 24 }}>
-        <Link href="/admin/resources/events">Events</Link>
-        <Link href="/admin/resources/sessions">Sessions</Link>
-        <Link href="/admin/resources/attendees">Attendees</Link>
-        <Link href="/admin/resources/registrations">Registrations</Link>
-        {isAdmin && <Link href="/admin/resources/users">Users</Link>}
+        {dashboard?.links.map((link) => (
+          <Link key={link.href} href={link.href}>
+            {link.label}
+          </Link>
+        ))}
       </Box>
     </Box>
   );

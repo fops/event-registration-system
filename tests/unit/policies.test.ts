@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { loadConfig } from '../../src/config/env.js';
-import { detectImageType } from '../../src/features/events/banner/image-type.js';
-import { canTransition, eventInput } from '../../src/features/events/event.schema.js';
+import { detectImageType } from '../../src/features/events/banner/services/image-type.js';
+import { eventInput } from '../../src/features/events/event.schema.js';
+import { canTransition } from '../../src/features/events/services/event.rules.js';
 import { can } from '../../src/shared/auth/policy.js';
 
 describe('event status transitions', () => {

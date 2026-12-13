@@ -1,8 +1,9 @@
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { askAssistant, buildSystemPrompt } from '../../src/features/ai-assistant/ask-assistant.js';
-import { createGeminiClient } from '../../src/features/ai-assistant/gemini-client.js';
-import { uploadBanner } from '../../src/features/events/banner/upload-banner.js';
-import type { ObjectStorage } from '../../src/infrastructure/storage/storage.js';
+import { askAssistant } from '../../src/features/ai-assistant/services/ask-assistant.js';
+import { buildSystemPrompt } from '../../src/features/ai-assistant/services/build-prompt.js';
+import { createGeminiClient } from '../../src/features/ai-assistant/services/gemini-client.js';
+import { uploadBanner } from '../../src/features/events/banner/services/upload-banner.js';
+import type { ObjectStorage } from '../../src/infrastructure/storage/storage.types.js';
 import { AppError } from '../../src/shared/errors/app-error.js';
 import { createAccount, memoryStorage, PNG, signIn, testApp } from '../helpers/app.js';
 import { testContext, truncateAll } from '../helpers/database.js';
@@ -93,7 +94,13 @@ describe('unexpected errors', () => {
 describe('assistant', () => {
   const question = { resource: 'sessions', question: 'What is capacity?' };
   const client = (fetchImplementation: typeof fetch, timeoutMs = 1000) =>
-    createGeminiClient({ apiKey: 'k', model: 'm', timeoutMs, fetch: fetchImplementation });
+    createGeminiClient({
+      apiKey: 'k',
+      model: 'm',
+      baseUrl: 'http://ai.invalid',
+      timeoutMs,
+      fetch: fetchImplementation,
+    });
   const ask = (ai: ReturnType<typeof client> | null, dailyBudget = 10) =>
     askAssistant(context, { client: ai, dailyBudget }, 'staff', question);
 

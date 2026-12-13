@@ -10,40 +10,46 @@ import {
 } from '@adminjs/design-system';
 import { ApiClient, type BasePropertyProps, type RecordJSON, useNotice } from 'adminjs';
 import React, { useEffect, useState } from 'react';
+import type { RelatedProps } from '../admin.types.js';
 
 const api = new ApiClient();
-const PAGE = 50;
 
 /** Registrations of one session, or the history of one attendee. */
 export default function RelatedRegistrations({ property, record }: BasePropertyProps) {
+  const custom = property.custom as unknown as RelatedProps;
+  const { title, filterBy, resource, resourceUrl, pageSize } = custom;
   const [rows, setRows] = useState<RecordJSON[]>([]);
   const [total, setTotal] = useState(0);
   const notify = useNotice();
-  const filterBy = String(property.custom?.filterBy);
   const id = record?.id;
   const other = filterBy === 'session_id' ? 'attendee_id' : 'session_id';
 
   useEffect(() => {
-    if (!id) return;
+    if (!id) {
+      return;
+    }
+
     void api
       .resourceAction({
-        resourceId: 'registrations',
+        resourceId: resource,
         actionName: 'list',
-        params: { [`filters.${filterBy}`]: id, perPage: PAGE },
+        params: { [`filters.${filterBy}`]: id, perPage: pageSize },
       })
       .then(({ data }) => {
+        const { meta } = data as unknown as { meta: { total: number } };
+
         setRows(data.records ?? []);
-        setTotal(Number((data as unknown as { meta: { total: number } }).meta.total));
+        setTotal(Number(meta.total));
       })
       .catch(() => {
         notify({ message: 'Registrations could not be loaded.', type: 'error' });
       });
-  }, [filterBy, id, notify]);
+  }, [filterBy, id, notify, pageSize, resource]);
 
   return (
     <Box mb="xl">
       <Label>
-        {property.custom?.title} ({total})
+        {title} ({total})
       </Label>
       {total === 0 ? (
         <Text>No registrations yet.</Text>
@@ -53,7 +59,7 @@ export default function RelatedRegistrations({ property, record }: BasePropertyP
             {rows.map((row) => (
               <TableRow key={row.id}>
                 <TableCell>
-                  <Link href={`/admin/resources/registrations/records/${row.id}/show`}>
+                  <Link href={`${resourceUrl}/records/${row.id}/show`}>
                     {row.populated?.[other]?.title ?? row.params[other]}
                   </Link>
                 </TableCell>
@@ -65,9 +71,7 @@ export default function RelatedRegistrations({ property, record }: BasePropertyP
         </Table>
       )}
       {total > rows.length && (
-        <Link href={`/admin/resources/registrations?filters.${filterBy}=${id}`}>
-          Show all {total}
-        </Link>
+        <Link href={`${resourceUrl}?filters.${filterBy}=${id}`}>Show all {total}</Link>
       )}
     </Box>
   );

@@ -1,5 +1,6 @@
 import { loadConfig } from '../../../config/env.js';
-import { hashPassword, MIN_PASSWORD_LENGTH } from '../../../features/auth/password.js';
+import { hashPassword } from '../../../features/auth/services/password.js';
+import { PASSWORD_LIMITS } from '../../../features/users/user.constants.js';
 import { createLogger } from '../../../shared/observability/logger.js';
 import { createS3Storage } from '../../storage/s3-storage.js';
 import { createDatabase } from '../connection.js';
@@ -25,8 +26,8 @@ function account(role: 'admin' | 'staff', demoPassword: string) {
   const prefix = `SEED_${role.toUpperCase()}`;
   const email = process.env[`${prefix}_EMAIL`] || `${role}@example.test`;
   const password = process.env[`${prefix}_PASSWORD`] || (isLocal ? demoPassword : '');
-  if (password.length < MIN_PASSWORD_LENGTH) {
-    throw new Error(`Set ${prefix}_PASSWORD (at least ${MIN_PASSWORD_LENGTH} characters)`);
+  if (password.length < PASSWORD_LIMITS.minLength) {
+    throw new Error(`Set ${prefix}_PASSWORD (at least ${PASSWORD_LIMITS.minLength} characters)`);
   }
   return { email: email.toLowerCase(), password, role };
 }

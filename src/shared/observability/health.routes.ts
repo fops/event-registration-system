@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import type { Database } from '../../infrastructure/database/connection.js';
-
-const READINESS_TIMEOUT_MS = 5_000;
+import { HTTP_STATUS } from '../constants/http.constants.js';
+import { READINESS_TIMEOUT_MS } from './observability.constants.js';
 
 export function healthRoutes(db: Database): Router {
   const router = Router();
@@ -14,10 +14,12 @@ export function healthRoutes(db: Database): Router {
   router.get('/ready', async (req, res) => {
     try {
       await db.raw('SELECT 1').timeout(READINESS_TIMEOUT_MS, { cancel: true });
+
       res.json({ status: 'ready' });
     } catch (error) {
       req.log.error({ err: error }, 'readiness check failed');
-      res.status(503).json({ status: 'unavailable' });
+
+      res.status(HTTP_STATUS.SERVICE_UNAVAILABLE).json({ status: 'unavailable' });
     }
   });
 

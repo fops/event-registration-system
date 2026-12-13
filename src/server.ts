@@ -1,18 +1,16 @@
 import { createApp } from './app.js';
 import { loadConfig } from './config/env.js';
-import { createGeminiClient } from './features/ai-assistant/gemini-client.js';
+import { createGeminiClient } from './features/ai-assistant/services/gemini-client.js';
 import { createDatabase } from './infrastructure/database/connection.js';
 import { createS3Storage } from './infrastructure/storage/s3-storage.js';
-import { SECOND_MS } from './shared/constants/time.constants.js';
 import { createLogger } from './shared/observability/logger.js';
+import { SHUTDOWN_TIMEOUT_MS } from './shared/observability/observability.constants.js';
 import { registerProcessHandlers } from './shared/observability/process-handlers.js';
-
-const SHUTDOWN_TIMEOUT_MS = 10 * SECOND_MS;
 
 const config = loadConfig();
 const log = createLogger({ level: config.logLevel, pretty: config.env === 'development' });
 const db = createDatabase(config.database);
-const { apiKey, model, timeoutMs } = config.ai;
+const { apiKey, model, timeoutMs, baseUrl } = config.ai;
 
 let stopServer = (done: () => void) => {
   done();
@@ -48,7 +46,7 @@ const app = await createApp({
   config,
   db,
   storage: createS3Storage(config.storage),
-  ai: apiKey ? createGeminiClient({ apiKey, model, timeoutMs }) : null,
+  ai: apiKey ? createGeminiClient({ apiKey, model, timeoutMs, baseUrl }) : null,
   log,
 });
 

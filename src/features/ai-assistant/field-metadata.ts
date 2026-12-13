@@ -1,23 +1,10 @@
+import type { ResourceId } from '../../shared/auth/policy.types.js';
+import type { ResourceMetadataEntry } from './ai.types.js';
+
 /**
  * Describes every form field and workflow. AdminJS shows the descriptions as help text and the
  * assistant receives the same entries as its only source of truth.
  */
-export type FieldMetadata = {
-  description: string;
-  required: boolean;
-  allowed?: string;
-  rules?: string;
-};
-
-export type ResourceMetadataEntry = {
-  summary: string;
-  adminOnlyWrites: boolean;
-  fields: Record<string, FieldMetadata>;
-  workflows: string[];
-};
-
-export type ResourceId = 'events' | 'sessions' | 'attendees' | 'registrations' | 'users';
-
 export const RESOURCE_METADATA: Record<ResourceId, ResourceMetadataEntry> = {
   events: {
     summary: 'A conference or meetup. It contains sessions that attendees register for.',
@@ -160,5 +147,6 @@ export const RESOURCE_METADATA: Record<ResourceId, ResourceMetadataEntry> = {
   },
 };
 
-export const isResourceId = (value: string): value is ResourceId =>
-  Object.hasOwn(RESOURCE_METADATA, value);
+export function isResourceId(value: string): value is ResourceId {
+  return Object.hasOwn(RESOURCE_METADATA, value);
+}

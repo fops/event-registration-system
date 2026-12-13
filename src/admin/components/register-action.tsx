@@ -2,6 +2,7 @@ import { Box, Button, FormGroup, Label, SelectAsync } from '@adminjs/design-syst
 import { type ActionProps, ApiClient, useNotice } from 'adminjs';
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router';
+import type { RegisterProps } from '../admin.types.js';
 
 const api = new ApiClient();
 
@@ -13,7 +14,7 @@ export default function RegisterAction({ action, resource, record }: ActionProps
   const [busy, setBusy] = useState(false);
   const notify = useNotice();
   const navigate = useNavigate();
-  const { select, field } = action.custom as { select: 'sessions' | 'attendees'; field: string };
+  const { select, field } = action.custom as unknown as RegisterProps;
 
   const loadOptions = async (query: string): Promise<Option[]> => {
     const found = await api.searchRecords({ resourceId: select, query }).catch(() => {

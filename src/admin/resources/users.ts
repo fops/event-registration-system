@@ -1,42 +1,36 @@
 import type { ResourceOptions } from 'adminjs';
-import { createUser } from '../../features/users/create-user.js';
-import { resetPassword } from '../../features/users/reset-password.js';
-import { updateUser } from '../../features/users/update-user.js';
-import { ROLES } from '../../shared/auth/policy.js';
-import { currentUser } from '../action-helpers.js';
-import {
-  allowed,
-  assistantProperty,
-  baseActions,
-  choices,
-  describedProperties,
-  type ResourceDependencies,
-} from './shared.js';
+import { createUser } from '../../features/users/services/create-user.js';
+import { resetPassword } from '../../features/users/services/reset-password.js';
+import { updateUser } from '../../features/users/services/update-user.js';
+import { ACTION, RESOURCE, ROLES } from '../../shared/auth/policy.constants.js';
+import { currentUser } from '../actions/action-context.js';
+import { NAVIGATION } from '../admin.constants.js';
+import type { ResourceDependencies } from '../admin.types.js';
+import { allowed, assistantProperty, baseActions, choices, describedProperties } from './shared.js';
+import { USER_VIEWS } from './views.constants.js';
 
 export function userOptions({ helpers, components }: ResourceDependencies): ResourceOptions {
   const { record, create } = helpers;
+  const resource = RESOURCE.users;
 
   return {
-    navigation: { name: 'Administration', icon: 'Shield' },
+    ...USER_VIEWS,
+    navigation: NAVIGATION.administration,
     sort: { sortBy: 'email', direction: 'asc' },
-    listProperties: ['email', 'role', 'is_active', 'created_at'],
-    filterProperties: ['email', 'role', 'is_active'],
-    showProperties: ['email', 'role', 'is_active', 'created_at', 'updated_at'],
-    editProperties: ['assistant', 'email', 'password', 'role', 'is_active'],
-    properties: describedProperties('users', {
+    properties: describedProperties(resource, {
       email: { isTitle: true },
       role: { availableValues: choices(ROLES) },
       password: { type: 'password', components: { edit: components.PasswordField } },
-      assistant: assistantProperty(components, 'users'),
+      assistant: assistantProperty(components, resource),
     }),
     actions: {
-      ...baseActions('users'),
+      ...baseActions(resource),
       new: {
-        isAccessible: allowed('users', 'new'),
+        isAccessible: allowed(resource, ACTION.new),
         handler: create((ctx, input) => createUser(ctx, input)),
       },
       edit: {
-        isAccessible: allowed('users', 'edit'),
+        isAccessible: allowed(resource, ACTION.edit),
         handler: record(
           (ctx, id, input, context) =>
             updateUser(ctx, currentUser(context.currentAdmin), id, input),
@@ -45,11 +39,11 @@ export function userOptions({ helpers, components }: ResourceDependencies): Reso
         ),
       },
       delete: { isAccessible: false, isVisible: false },
-      resetPassword: {
+      [ACTION.resetPassword]: {
         actionType: 'record',
         icon: 'Key',
         component: components.ResetPassword,
-        isAccessible: allowed('users', 'resetPassword'),
+        isAccessible: allowed(resource, ACTION.resetPassword),
         handler: record((ctx, id, input) => resetPassword(ctx, id, input), 'Password changed'),
       },
     },
