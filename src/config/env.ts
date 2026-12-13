@@ -33,6 +33,11 @@ const schema = z.object({
   S3_SECRET_ACCESS_KEY: z.string().min(1),
   S3_FORCE_PATH_STYLE: bool.default(true),
   GEMINI_API_KEY: optionalString,
+  GITHUB_CLIENT_ID: optionalString,
+  GITHUB_CLIENT_SECRET: optionalString,
+  APP_URL: optionalString,
+  /** Set by Render; used when APP_URL is not. */
+  RENDER_EXTERNAL_URL: optionalString,
   AI_BASE_URL: z.url().default(AI_DEFAULTS.baseUrl),
   AI_MODEL: z.string().min(1).default(AI_DEFAULTS.model),
   AI_DAILY_BUDGET: z.coerce.number().int().min(0).default(AI_DEFAULTS.dailyBudget),
@@ -53,6 +58,22 @@ function readEnvironment(env: NodeJS.ProcessEnv) {
   return result.data;
 }
 
+/** GitHub sign-in is all or nothing: a half-configured provider stops the start-up. */
+function githubSettings(values: ReturnType<typeof readEnvironment>) {
+  const { GITHUB_CLIENT_ID: clientId, GITHUB_CLIENT_SECRET: clientSecret } = values;
+  const appUrl = values.APP_URL ?? values.RENDER_EXTERNAL_URL;
+
+  if (!clientId && !clientSecret) {
+    return null;
+  }
+
+  if (!clientId || !clientSecret || !appUrl) {
+    throw new Error('GitHub sign-in needs GITHUB_CLIENT_ID, GITHUB_CLIENT_SECRET and APP_URL');
+  }
+
+  return { clientId, clientSecret, appUrl };
+}
+
 /** Validates the environment once at startup; there are no fallbacks for infrastructure. */
 export function loadConfig(env: NodeJS.ProcessEnv = process.env) {
   const values = readEnvironment(env);
@@ -64,6 +85,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env) {
 
   return {
     env: values.NODE_ENV,
+    github: githubSettings(values),
     port: values.PORT,
     logLevel: values.LOG_LEVEL,
     trustProxy: values.TRUST_PROXY,

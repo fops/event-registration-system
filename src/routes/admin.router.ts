@@ -16,7 +16,7 @@ import { noStore } from '../shared/middleware/no-store.js';
 
 /** Order matters: session, then public sign-in, then everything that needs a user. */
 export function adminRouter(admin: AdminJS, dependencies: AppDependencies): Router {
-  const { config, db, storage, ai, log } = dependencies;
+  const { config, db, storage, ai, github, log } = dependencies;
   const { secret, cookieSecure } = config.session;
 
   const store = new KnexSessionStore(db);
@@ -28,7 +28,7 @@ export function adminRouter(admin: AdminJS, dependencies: AppDependencies): Rout
 
   router.use(noStore);
   router.use(sessionMiddleware({ store, secret, secure: cookieSecure }));
-  router.use(authRoutes({ db, basePath: ADMIN_PATHS.root }));
+  router.use(authRoutes({ db, basePath: ADMIN_PATHS.root, github }));
 
   router.use(requireAuth(db, ADMIN_PATHS.login));
   router.use(csrfProtection);

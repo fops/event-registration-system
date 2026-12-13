@@ -11,6 +11,12 @@ export async function findActiveUserByEmail(db: Knex, email: string): Promise<Us
   return user;
 }
 
+export async function findUserById(db: Knex, id: string): Promise<UserRow | undefined> {
+  const user = await users(db).where({ id }).first();
+
+  return user;
+}
+
 export async function findActiveUserById(db: Knex, id: string): Promise<UserRow | undefined> {
   const user = await users(db).where({ id, is_active: true }).first();
 

@@ -4,7 +4,7 @@ import type { CurrentUser } from '../../../shared/auth/policy.types.js';
 import { AppError } from '../../../shared/errors/app-error.js';
 import type { Context } from '../../../shared/types/context.types.js';
 import { parse, uuid } from '../../../shared/validation/parse.js';
-import { lockActiveAdminIds, updateUserById } from '../user.queries.js';
+import { findUserById, lockActiveAdminIds, updateUserById } from '../user.queries.js';
 import { updateUserInput } from '../user.schema.js';
 import type { UpdateUserInput } from '../user.types.js';
 import { rejectDuplicateUser } from './duplicate-email.js';
@@ -31,6 +31,20 @@ function assertNotLockingSelfOut(
   }
 }
 
+/** The link was made by email, so a new address needs a new proof of identity. */
+async function unlinkGithubIfEmailChanges(
+  trx: Knex.Transaction,
+  userId: string,
+  nextEmail: string,
+): Promise<void> {
+  const current = await findUserById(trx, userId);
+
+  if (current && current.email !== nextEmail) {
+    await updateUserById(trx, userId, { github_id: null });
+    await revokeSessions(trx, userId);
+  }
+}
+
 export async function updateUser(
   { db, log }: Context,
   actor: CurrentUser,
@@ -43,6 +57,8 @@ export async function updateUser(
   await db.transaction(async (trx) => {
     await assertActorStillAdmin(trx, actor.id);
     assertNotLockingSelfOut(actor, id, values);
+
+    await unlinkGithubIfEmailChanges(trx, id, values.email);
 
     const changed = await updateUserById(trx, id, values).catch(rejectDuplicateUser);
 

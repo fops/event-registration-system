@@ -15,6 +15,10 @@ const STYLES = `
 export function loginPage(options: LoginPageOptions): string {
   const alert = options.error ? `<p role="alert">${escapeHtml(options.error)}</p>` : '';
 
+  const github = options.githubPath
+    ? `<a class="provider" href="${escapeHtml(options.githubPath)}">Sign in with GitHub</a>`
+    : '';
+
   return `<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -33,6 +37,7 @@ export function loginPage(options: LoginPageOptions): string {
     <label>Password <input type="password" name="password" autocomplete="current-password" required></label>
     <button type="submit">Sign in</button>
   </form>
+  ${github}
 </main>
 </body>
 </html>`;

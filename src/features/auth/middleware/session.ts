@@ -1,6 +1,7 @@
 import session from 'express-session';
 import type { CurrentUser } from '../../../shared/auth/policy.types.js';
 import { SESSION_COOKIE, SESSION_TIMEOUTS } from '../auth.constants.js';
+import type { GithubAttempt } from '../github/github.types.js';
 import type { KnexSessionStore } from './session-store.js';
 
 declare module 'express-session' {
@@ -9,6 +10,8 @@ declare module 'express-session' {
     loginAt?: number;
     /** Read by AdminJS. Overwritten from the database on every request, never trusted. */
     adminUser?: CurrentUser;
+    /** A GitHub sign-in in progress. */
+    github?: GithubAttempt;
   }
 }
 

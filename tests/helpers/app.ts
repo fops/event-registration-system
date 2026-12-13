@@ -4,6 +4,7 @@ import request from 'supertest';
 import { createApp } from '../../src/app.js';
 import { loadConfig } from '../../src/config/env.js';
 import type { AiClient } from '../../src/features/ai-assistant/ai.types.js';
+import type { GithubClient } from '../../src/features/auth/github/github.types.js';
 import { hashPassword } from '../../src/features/auth/services/password.js';
 import type { Database } from '../../src/infrastructure/database/connection.js';
 import type { ObjectStorage } from '../../src/infrastructure/storage/storage.types.js';
@@ -37,6 +38,7 @@ export function testApp(options: {
   storage?: ObjectStorage;
   ai?: AiClient | null;
   trustProxy?: number;
+  github?: GithubClient | null;
 }): Promise<Express> {
   const config = loadConfig({
     NODE_ENV: 'test',
@@ -55,6 +57,7 @@ export function testApp(options: {
     db: options.db,
     storage: options.storage ?? memoryStorage().storage,
     ai: options.ai ?? null,
+    github: options.github ?? null,
     log: silentLog,
   });
 }

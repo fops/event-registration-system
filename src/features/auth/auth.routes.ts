@@ -12,6 +12,9 @@ import {
   SESSION_COOKIE,
 } from './auth.constants.js';
 import { deleteExpiredSessions } from './auth.queries.js';
+import { GITHUB_ROUTES } from './github/github.constants.js';
+import { githubRoutes } from './github/github.routes.js';
+import type { GithubClient } from './github/github.types.js';
 import { csrfProtection, csrfToken } from './middleware/csrf.js';
 import { endSession, startSession } from './services/start-session.js';
 import { verifyCredentials } from './services/verify-credentials.js';
@@ -34,13 +37,18 @@ function assertSameSite(req: Request): void {
   }
 }
 
-export function authRoutes(options: { db: Database; basePath: string }): Router {
-  const { db, basePath } = options;
+export function authRoutes(options: {
+  db: Database;
+  basePath: string;
+  github: GithubClient | null;
+}): Router {
+  const { db, basePath, github } = options;
+  const githubPath = github ? `${basePath}${GITHUB_ROUTES.start}` : undefined;
   const loginPath = `${basePath}${AUTH_ROUTES.login}`;
   const router = Router();
 
   const render = (req: Request, res: Response, status: number, error?: string) => {
-    const page = loginPage({ action: loginPath, csrfToken: csrfToken(req), error });
+    const page = loginPage({ action: loginPath, csrfToken: csrfToken(req), error, githubPath });
 
     res.status(status).send(page);
   };
@@ -59,6 +67,10 @@ export function authRoutes(options: { db: Database; basePath: string }): Router 
         render(req, res, HTTP_STATUS.TOO_MANY_REQUESTS, LOGIN_MESSAGES.rateLimited);
       },
     });
+
+  if (github) {
+    router.use(githubRoutes({ db, client: github, basePath, renderLogin: render }));
+  }
 
   router.get(AUTH_ROUTES.login, (req, res) => {
     render(req, res, HTTP_STATUS.OK);

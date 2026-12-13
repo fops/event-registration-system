@@ -1,6 +1,9 @@
+import { ADMIN_PATHS } from './admin/admin.constants.js';
 import { createApp } from './app.js';
 import { loadConfig } from './config/env.js';
 import { createGeminiClient } from './features/ai-assistant/services/gemini-client.js';
+import { GITHUB_ROUTES } from './features/auth/github/github.constants.js';
+import { createGithubClient } from './features/auth/github/github-client.js';
 import { createDatabase } from './infrastructure/database/connection.js';
 import { createS3Storage } from './infrastructure/storage/s3-storage.js';
 import { createLogger } from './shared/observability/logger.js';
@@ -43,11 +46,22 @@ function shutdown(reason: string, exitCode: number): void {
 
 registerProcessHandlers(process, log, shutdown);
 
+const github = config.github
+  ? createGithubClient({
+      ...config.github,
+      redirectUri: new URL(
+        `${ADMIN_PATHS.root}${GITHUB_ROUTES.callback}`,
+        config.github.appUrl,
+      ).toString(),
+    })
+  : null;
+
 const app = await createApp({
   config,
   db,
   storage: createS3Storage(config.storage),
   ai: apiKey ? createGeminiClient({ apiKey, model, timeoutMs, baseUrl }) : null,
+  github,
   log,
 });
 
