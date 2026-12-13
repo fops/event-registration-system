@@ -1,0 +1,31 @@
+services:
+  - type: web
+    name: event-registration
+    runtime: docker
+    plan: free
+    region: frankfurt
+    # Liveness only: a database probe would keep Neon awake and use up its free compute hours.
+    healthCheckPath: /health/live
+    # Deploy by hand, after running the migrations.
+    autoDeploy: false
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: TRUST_PROXY
+        value: "1"
+      - key: SESSION_SECRET
+        generateValue: true
+      - key: DATABASE_URL
+        sync: false
+      - key: S3_ENDPOINT
+        sync: false
+      - key: S3_REGION
+        sync: false
+      - key: S3_BUCKET
+        sync: false
+      - key: S3_ACCESS_KEY_ID
+        sync: false
+      - key: S3_SECRET_ACCESS_KEY
+        sync: false
+      - key: GEMINI_API_KEY
+        sync: false

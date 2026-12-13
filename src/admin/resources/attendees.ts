@@ -25,7 +25,7 @@ export function attendeeOptions({ helpers, components }: ResourceDependencies): 
       history: {
         type: 'string',
         components: { show: components.RelatedRegistrations },
-        custom: { filterBy: 'attendee_id' },
+        custom: { filterBy: 'attendee_id', title: 'Registration history' },
       },
       assistant: assistantProperty(components, 'attendees'),
     }),

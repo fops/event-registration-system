@@ -65,7 +65,7 @@ export function sessionOptions({ db, helpers, components }: ResourceDependencies
       history: {
         type: 'string',
         components: { show: components.RelatedRegistrations },
-        custom: { filterBy: 'session_id' },
+        custom: { filterBy: 'session_id', title: 'Registrations' },
       },
       assistant: assistantProperty(components, 'sessions'),
     }),

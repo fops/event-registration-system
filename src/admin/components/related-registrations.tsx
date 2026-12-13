@@ -39,7 +39,7 @@ export default function RelatedRegistrations({ property, record }: BasePropertyP
   return (
     <Box mb="xl">
       <Label>
-        {property.label} ({total})
+        {property.custom?.title} ({total})
       </Label>
       {total === 0 ? (
         <Text>No registrations yet.</Text>

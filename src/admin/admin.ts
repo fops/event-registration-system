@@ -70,7 +70,7 @@ export async function createAdmin(
     logoutPath: `${ADMIN_PATH}/logout`,
     componentLoader: components.loader,
     dashboard: { component: components.Dashboard },
-    branding: { companyName: 'Event Registration', withMadeWithLove: false },
+    branding: { companyName: 'Event Registration', logo: false, withMadeWithLove: false },
     locale: { language: 'en', translations },
     resources: Object.entries(builders).map(([table, build]) => {
       const access = COLUMNS[table];
