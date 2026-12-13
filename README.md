@@ -4,7 +4,7 @@ An admin application for events, their sessions, attendees and seat-limited regi
 AdminJS generates the interface; business rules live in small use-case modules and hold up
 under concurrent requests.
 
-- **Live URL:** not deployed yet. See [Deployment](#deployment-0).
+- **Live URL:** not deployed yet. See [Deployment](#deployment).
 - **Reviewer login (deployed):** provisioned at deploy time, not stored in this repository.
 
 ## Quick start
