@@ -10,7 +10,7 @@ const STAFF_ALLOWED: Record<string, readonly string[]> = {
   events: [...READ, 'sessions'],
   sessions: [...READ, 'registerAttendee'],
   attendees: [...READ, 'new', 'edit', 'register'],
-  registrations: [...READ, 'new', 'cancel', 'reactivate'],
+  registrations: [...READ, 'new', 'cancelRegistration', 'reactivate'],
   users: [],
 };
 
@@ -19,6 +19,7 @@ const STAFF_ALLOWED: Record<string, readonly string[]> = {
  * HTTP guard uses it to reject direct requests.
  */
 export function can(role: Role, resource: string, action: string): boolean {
-  if (role === 'admin') return resource in STAFF_ALLOWED;
+  if (!Object.hasOwn(STAFF_ALLOWED, resource)) return false;
+  if (role === 'admin') return true;
   return STAFF_ALLOWED[resource]?.includes(action) ?? false;
 }
