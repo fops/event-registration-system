@@ -23,7 +23,7 @@ can only view events and sessions.
 You need Docker with Compose.
 
 ```bash
-# 1. Generate your own passwords and keys (written to git-ignored files)
+# 1. Create local settings
 docker run --rm -v "${PWD}:/app" -w /app node:24-slim node scripts/setup-local.mjs
 
 # 2. Start the app, the database and the file storage
@@ -32,9 +32,6 @@ docker compose up --build -d
 # 3. Add demo data
 docker compose exec app pnpm db:seed
 ```
-
-Open <http://localhost:3000/admin>. Your logins are in `CREDENTIALS.local.md`, created by step 1.
-No passwords are stored in this repository.
 
 The demo data has 500 events, 2,500 sessions, 15,000 attendees and about 51,000 registrations.
 

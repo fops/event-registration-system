@@ -13,3 +13,4 @@ playwright-report
 CREDENTIALS.local.md
 docker
 DEPLOY.local.md
+EVALUATOR_GUIDE.local.*
